@@ -203,13 +203,6 @@ export function BuildSequence({ variant = "pure" }: { variant?: BuildSequenceVar
     }
   }, [endpoint, projectId]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      void fetchSequence();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [fetchSequence]);
-
   const active = useMemo(() => getActivePhase(sequence, progress), [sequence, progress]);
   const percent = Math.round(progress);
   const floorsBuilt = Math.min(
