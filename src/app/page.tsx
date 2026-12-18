@@ -1,0 +1,34 @@
+import { BuildSequence } from "@/components/build-sequence/BuildSequence";
+import { About } from "@/components/site/About";
+import { CtaBanner } from "@/components/site/CtaBanner";
+import { Footer } from "@/components/site/Footer";
+import { Header } from "@/components/site/Header";
+import { Hero } from "@/components/site/Hero";
+import { Process } from "@/components/site/Process";
+import { Projects } from "@/components/site/Projects";
+import { Services } from "@/components/site/Services";
+import { SiteProvider } from "@/components/site/SiteProvider";
+import { StatsStrip } from "@/components/site/StatsStrip";
+import { Testimonials } from "@/components/site/Testimonials";
+
+export default function Home() {
+  return (
+    <div className="site-root min-h-screen bg-white">
+      <SiteProvider>
+        <Header />
+        <main>
+          <Hero />
+          <StatsStrip />
+          <BuildSequence variant="pure" />
+          <Services />
+          <Projects />
+          <About />
+          <Process />
+          <Testimonials />
+          <CtaBanner />
+        </main>
+        <Footer />
+      </SiteProvider>
+    </div>
+  );
+}

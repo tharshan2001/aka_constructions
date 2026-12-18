@@ -1,0 +1,41 @@
+"use client";
+
+import { Icon } from "@/components/icons";
+import { useSite } from "@/components/site/SiteProvider";
+
+export function CtaBanner() {
+  const { openQuote } = useSite();
+
+  return (
+    <section className="relative overflow-hidden border-t border-charcoal-border bg-charcoal-deep">
+      <img
+        src="https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=1600&q=80"
+        alt="Architectural construction site"
+        className="absolute inset-0 h-full w-full object-cover opacity-20"
+      />
+      <div className="relative z-10 mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-4 py-12 sm:px-6 md:flex-row lg:px-8 lg:py-14">
+        <div className="flex items-center gap-4 text-center md:text-left">
+          <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-full border border-brand/50 bg-brand/10 text-brand sm:flex">
+            <Icon name="building" className="h-7 w-7" />
+          </div>
+          <div>
+            <h2 className="font-display text-2xl font-extrabold text-white sm:text-3xl">
+              Ready to Build Something <span className="text-brand">Extraordinary</span> Together?
+            </h2>
+            <p className="mt-1 text-xs text-slate-300 sm:text-sm">
+              Let’s bring your vision to life with quality, integrity, and innovation.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => openQuote()}
+          className="group inline-flex shrink-0 items-center gap-2 rounded bg-brand px-7 py-3.5 text-xs font-bold uppercase tracking-wider text-charcoal-deep shadow-lg transition-all hover:bg-brand-hover sm:text-sm"
+        >
+          Get a Free Quote
+          <Icon name="arrow-right" className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+        </button>
+      </div>
+    </section>
+  );
+}
