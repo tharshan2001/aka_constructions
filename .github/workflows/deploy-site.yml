@@ -39,7 +39,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build:cloudflare
+      # Pulls what editors saved in MongoDB (read-only user) into content/*.json. In production a database
+      # failure fails the deploy, so the live site is never silently built from stale content.
+      - name: Build site from saved content
+        run: npm run build:cloudflare
+        env:
+          CONTENT_MONGODB_URI: ${{ secrets.CONTENT_MONGODB_URI }}
+          CONTENT_REQUIRE_DB: ${{ secrets.CONTENT_MONGODB_URI != '' && 'true' || 'false' }}
       - name: Deploy ./out
         uses: cloudflare/wrangler-action@v3
         with:

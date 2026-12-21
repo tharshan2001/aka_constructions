@@ -29,6 +29,8 @@ jobs:
       - run: npm ci
       - name: Validate content and uploads
         run: npm run validate:content
+      - name: Build-bridge tests
+        run: npm run test:scripts
       - name: Type-check
         run: npx tsc --noEmit
       - name: Lint

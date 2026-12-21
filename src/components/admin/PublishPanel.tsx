@@ -30,6 +30,8 @@ export function PublishPanel() {
         setNotice(`A publish just started. You can publish again in ${Math.ceil((error.retryAfterSeconds ?? 300) / 60)} minute(s).`);
       } else if (error instanceof ApiError && error.code === "publish_not_configured") {
         setNotice("Publishing is not set up yet. The site owner needs to add the deploy hook (see docs/deploy.md).");
+      } else if (error instanceof ApiError && error.code === "build_not_started") {
+        setNotice("The build could not be started. Nothing changed, so you can try again. If it keeps failing, tell the site owner.");
       } else {
         toast.error(error instanceof Error ? error.message : "Publish failed.");
       }

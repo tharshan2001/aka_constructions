@@ -151,10 +151,31 @@ admin.patch("/leads/:id", async (c) => {
   return found ? c.json({ ok: true }) : c.json({ ok: false, error: "not_found" }, 404);
 });
 
+/** Starts a site build. Returns true when the build system accepted the request. */
+async function triggerBuild(env: Env): Promise<boolean | null> {
+  if (env.GITHUB_REPO && env.GITHUB_DISPATCH_TOKEN) {
+    const workflow = encodeURIComponent(env.GITHUB_WORKFLOW || "deploy-site.yml");
+    const response = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${workflow}/dispatches`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.GITHUB_DISPATCH_TOKEN}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "aka-api",
+      },
+      body: JSON.stringify({ ref: env.GITHUB_REF || "main" }),
+    }).catch(() => null);
+    return response?.status === 204;
+  }
+  if (env.DEPLOY_HOOK_URL) return (await fetch(env.DEPLOY_HOOK_URL, { method: "POST" }).catch(() => null))?.ok === true;
+  return null; // not configured
+}
+
 /** Publish rebuilds the site from the saved content. Saves never rebuild; one build per cooldown (R11). */
 admin.post("/publish", async (c) => {
-  const hook = c.env.DEPLOY_HOOK_URL;
-  if (!hook) return c.json({ ok: false, error: "publish_not_configured" }, 501);
+  if (!(c.env.GITHUB_REPO && c.env.GITHUB_DISPATCH_TOKEN) && !c.env.DEPLOY_HOOK_URL) {
+    return c.json({ ok: false, error: "publish_not_configured" }, 501);
+  }
   const store = c.get("store");
 
   const last = await store.getContent("_publish");
@@ -163,14 +184,18 @@ admin.post("/publish", async (c) => {
   if (wait > 0) return c.json({ ok: false, error: "cooldown", retryAfterSeconds: Math.ceil(wait / 1000) }, 429);
 
   // Record first: two editors pressing Publish together cannot both pass the optimistic lock.
+  let marker;
   try {
-    await store.putContent("_publish", { at: new Date().toISOString(), by: c.get("email") }, c.get("email"), last?.updatedAt ?? null);
+    marker = await store.putContent("_publish", { at: new Date().toISOString(), by: c.get("email") }, c.get("email"), last?.updatedAt ?? null);
   } catch (error) {
     if (error instanceof ConflictError) return c.json({ ok: false, error: "cooldown", retryAfterSeconds: 300 }, 429);
     throw error;
   }
-  const response = await fetch(hook, { method: "POST" }).catch(() => null);
-  if (!response?.ok) return c.json({ ok: false, error: "deploy_hook_failed" }, 502);
+  if (!(await triggerBuild(c.env))) {
+    // Nothing started, so do not make the editor wait out the cooldown before trying again.
+    await store.putContent("_publish", { at: new Date(0).toISOString(), by: c.get("email") }, c.get("email"), marker.updatedAt).catch(() => {});
+    return c.json({ ok: false, error: "build_not_started" }, 502);
+  }
   return c.json({ ok: true, startedAt: new Date().toISOString() });
 });
 

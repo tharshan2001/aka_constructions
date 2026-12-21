@@ -42,6 +42,24 @@ is free for public repositories; private repositories get a monthly free-minutes
 See `backend/README.md` (spike section) for the two database users and the network rule. Put the
 `site_api` user's connection string into the `MONGODB_URI` GitHub secret.
 
+### 3b. Dashboard, publishing and the content bridge (needed for /manage)
+Editors save content in MongoDB; every site build copies it into `content/*.json` first
+(`scripts/pull-content.mjs`). Set these once:
+1. **Read-only DB user.** In Atlas create `site_build` with read-only access to `aka.content`. Add its
+   connection string as the GitHub secret `CONTENT_MONGODB_URI`. When this secret exists, the production
+   deploy FAILS if the database cannot be read or the saved content is invalid, so the live site stays on its
+   last good version. Without it, builds use the committed `content/*.json`. Pull requests never get it.
+2. **Cloudflare Access.** Zero Trust -> Access -> Applications: protect the site's `/manage*` and the API's
+   `/api/admin/*`. Copy the team domain and the application's Audience tag.
+3. **Worker secrets** (kept across deploys; run from `backend/`):
+   `npx wrangler secret put ACCESS_TEAM_DOMAIN` (like `team.cloudflareaccess.com`), `ACCESS_AUD`,
+   `ADMIN_EMAILS` (comma-separated editor emails).
+4. **Publish button.** Create a fine-grained GitHub token for this one repository with only
+   "Actions: Read and write". Then `npx wrangler secret put GITHUB_REPO` (`owner/repo`) and
+   `npx wrangler secret put GITHUB_DISPATCH_TOKEN`. Publish then starts the "Deploy site" workflow
+   (once per 5 minutes). Direct-upload Pages projects have no deploy hook, which is why GitHub is used.
+   Any URL that starts a build also works via `DEPLOY_HOOK_URL`.
+
 ### 4. First deploy
 Actions tab -> **Deploy site (Cloudflare Pages)** -> Run workflow, then **Deploy API (Cloudflare
 Worker)**. Then set `forms.endpoint` in `content/settings.json` to

@@ -3,8 +3,9 @@
 Status (Dec 2026): IN PROGRESS. Built and tested locally: shared schemas, Store interface (memory +
 MongoDB), quote API, seed script, keep-alive cron, spike route, ADMIN API (Access JWT + email allowlist, CSRF
 origin check, content CRUD with optimistic locking, revisions and restore, leads inbox, debounced Publish)
-and the ADMIN UI at /manage (shadcn/ui, form generated from the shared schemas). NOT done: spike on real
-Atlas/Cloudflare free tiers (needs accounts), build bridge (pull-content), media upload, backups/restore drill,
+and the ADMIN UI at /manage (shadcn/ui, form generated from the shared schemas). Build bridge (scripts/pull-content.mjs) is
+done and tested against a real local MongoDB. NOT done: spike on real
+Atlas/Cloudflare free tiers (needs accounts), media upload, backups/restore drill,
 Cloudflare Access setup and the Pages deploy hook. Decap CMS (/admin) stays until the spike passes and /manage
 is verified against the real stack. Hosting target is now Cloudflare Pages with GitHub Actions
 CI/CD (see docs/deploy.md); GitHub Pages remains as a manual fallback workflow.

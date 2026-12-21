@@ -20,6 +20,13 @@ export type Env = {
   ADMIN_EMAILS?: string;
   /** Local development only (needs STORE=memory): act as this editor without Access. */
   ADMIN_DEV_EMAIL?: string;
-  /** Cloudflare Pages deploy hook URL (secret). Unset = Publish returns 501. */
+  /** Publish option A (recommended): start the "Deploy site" GitHub Actions workflow. "owner/repo". */
+  GITHUB_REPO?: string;
+  /** Fine-grained token: this one repo, Actions "write" only (secret). */
+  GITHUB_DISPATCH_TOKEN?: string;
+  /** Workflow file to start (default deploy-site.yml) and branch to run it on (default main). */
+  GITHUB_WORKFLOW?: string;
+  GITHUB_REF?: string;
+  /** Publish option B: a URL that starts a build when POSTed (a Pages deploy hook, any CI hook) (secret). */
   DEPLOY_HOOK_URL?: string;
 };

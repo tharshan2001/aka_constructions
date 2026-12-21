@@ -149,6 +149,23 @@ describe("publish", () => {
   it("is 501 until a deploy hook is configured", async () => {
     expect((await call("/publish", { method: "POST" })).status).toBe(501);
   });
+  const gh = { ...DEV, GITHUB_REPO: "own/repo", GITHUB_DISPATCH_TOKEN: "tok" };
+  it("starts the GitHub workflow with the right request", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+    expect((await call("/publish", { method: "POST", env: gh })).status).toBe(200);
+    const [url, init] = (fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0];
+    expect(url).toBe("https://api.github.com/repos/own/repo/actions/workflows/deploy-site.yml/dispatches");
+    expect(JSON.parse(init.body as string)).toEqual({ ref: "main" });
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
+  });
+  it("reports a failed start and does not lock the editor out", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 403 })));
+    const failed = await call("/publish", { method: "POST", env: gh });
+    expect(failed.status).toBe(502);
+    expect((await failed.json()).error).toBe("build_not_started");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+    expect((await call("/publish", { method: "POST", env: gh })).status).toBe(200);
+  });
   it("triggers the hook once, then enforces the cooldown", async () => {
     expect((await call("/publish", { method: "POST", env })).status).toBe(200);
     const second = await call("/publish", { method: "POST", env });
