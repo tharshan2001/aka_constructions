@@ -1,0 +1,58 @@
+// Browser client for the Worker's /api/admin routes. The Cloudflare Access cookie is sent automatically.
+const BASE = (process.env.NEXT_PUBLIC_API_URL ?? (process.env.NODE_ENV === "development" ? "http://127.0.0.1:8787" : "")).replace(/\/$/, "");
+
+export type FieldError = { path: string; message: string };
+export type JsonSchema = {
+  type?: "string" | "number" | "integer" | "boolean" | "object" | "array";
+  enum?: string[];
+  properties?: Record<string, JsonSchema>;
+  required?: string[];
+  items?: JsonSchema;
+  minLength?: number;
+  maxLength?: number;
+  minItems?: number;
+  format?: string;
+};
+export type ContentList = { name: string; source: "database" | "seed"; updatedAt: string | null; updatedBy: string | null }[];
+export type ContentDoc = { name: string; source: "database" | "seed"; data: unknown; schema: JsonSchema; updatedAt: string | null; updatedBy: string | null };
+export type Revision = { updatedAt: string; updatedBy: string };
+export type Lead = { id: string; name: string; phone: string; service: string; interest: string; source: string; status: "new" | "contacted" | "closed"; createdAt: string };
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, public errors: FieldError[] = [], message?: string, public retryAfterSeconds?: number) {
+    super(message ?? code);
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${BASE}/api/admin${path}`, {
+      ...init,
+      credentials: "include",
+      headers: { Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers },
+    });
+  } catch {
+    throw new ApiError(0, "network", [], "Could not reach the server. Check your connection and try again.");
+  }
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new ApiError(response.status, body.error ?? "error", body.errors ?? [], body.message, body.retryAfterSeconds);
+  return body as T;
+}
+
+const send = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
+
+export const api = {
+  me: () => request<{ email: string }>("/me"),
+  listContent: () => request<{ items: ContentList }>("/content").then((r) => r.items),
+  getContent: (name: string) => request<ContentDoc>(`/content/${name}`),
+  saveContent: (name: string, data: unknown, expectedUpdatedAt: string | null) =>
+    request<{ updatedAt: string }>(`/content/${name}`, send("PUT", { data, expectedUpdatedAt })),
+  revisions: (name: string) => request<{ items: Revision[] }>(`/content/${name}/revisions`).then((r) => r.items),
+  restore: (name: string, revisionUpdatedAt: string, expectedUpdatedAt: string | null) =>
+    request<{ updatedAt: string }>(`/content/${name}/restore`, send("POST", { revisionUpdatedAt, expectedUpdatedAt })),
+  leads: () => request<{ items: Lead[] }>("/leads").then((r) => r.items),
+  setLeadStatus: (id: string, status: Lead["status"]) => request<{ ok: true }>(`/leads/${id}`, send("PATCH", { status })),
+  lastPublish: () => request<{ last: { at: string; by: string } | null }>("/publish").then((r) => r.last),
+  publish: () => request<{ startedAt: string }>("/publish", { method: "POST" }),
+};

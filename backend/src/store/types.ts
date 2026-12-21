@@ -1,4 +1,6 @@
 export type Lead = {
+  /** Set by the store when reading. Not present on a lead that is being added. */
+  id?: string;
   name: string;
   phone: string;
   service: string;
@@ -26,6 +28,8 @@ export interface Store {
   ensureIndexes(): Promise<void>;
   addLead(lead: Lead): Promise<void>;
   listLeads(limit: number): Promise<Lead[]>;
+  /** Returns false when no lead has that id. */
+  updateLeadStatus(id: string, status: Lead["status"]): Promise<boolean>;
   countRecentLeads(ipHash: string, since: Date): Promise<number>;
   hasRecentLead(phone: string, since: Date): Promise<boolean>;
   getContent(name: string): Promise<ContentDoc | null>;

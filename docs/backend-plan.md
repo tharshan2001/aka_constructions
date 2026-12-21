@@ -1,10 +1,12 @@
 # Backend plan: Cloudflare + MongoDB Atlas (all free tiers)
 
 Status (Dec 2026): IN PROGRESS. Built and tested locally: shared schemas, Store interface (memory +
-MongoDB), quote API (validation, honeypot, origin check, IP-hash rate limit, duplicate suppression,
-optional Turnstile), seed script, keep-alive cron, spike route. NOT done: spike on real Atlas/Cloudflare
-free tiers (needs accounts; see backend/README.md), build bridge, admin API/UI, media upload, backups.
-Decap CMS still in place until the spike passes. Hosting target is now Cloudflare Pages with GitHub Actions
+MongoDB), quote API, seed script, keep-alive cron, spike route, ADMIN API (Access JWT + email allowlist, CSRF
+origin check, content CRUD with optimistic locking, revisions and restore, leads inbox, debounced Publish)
+and the ADMIN UI at /manage (shadcn/ui, form generated from the shared schemas). NOT done: spike on real
+Atlas/Cloudflare free tiers (needs accounts), build bridge (pull-content), media upload, backups/restore drill,
+Cloudflare Access setup and the Pages deploy hook. Decap CMS (/admin) stays until the spike passes and /manage
+is verified against the real stack. Hosting target is now Cloudflare Pages with GitHub Actions
 CI/CD (see docs/deploy.md); GitHub Pages remains as a manual fallback workflow.
 
 ## 1. Goals and constraints

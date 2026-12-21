@@ -9,10 +9,16 @@ export class MemoryStore implements Store {
   async ping() {}
   async ensureIndexes() {}
   async addLead(lead: Lead) {
-    this.leads.push({ ...lead });
+    this.leads.push({ ...lead, id: String(this.leads.length + 1) });
   }
   async listLeads(limit: number) {
     return [...this.leads].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, limit);
+  }
+  async updateLeadStatus(id: string, status: Lead["status"]) {
+    const lead = this.leads.find((l) => l.id === id);
+    if (!lead) return false;
+    lead.status = status;
+    return true;
   }
   async countRecentLeads(ipHash: string, since: Date) {
     return this.leads.filter((l) => l.ipHash === ipHash && l.createdAt >= since).length;

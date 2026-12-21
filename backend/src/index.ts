@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { makeQuoteSchema } from "../../shared/quote-schema.mjs";
 import services from "../../content/services.json";
+import { admin } from "./admin";
 import type { Env } from "./env";
 import { allowedOrigin, hashIp, safeEqual, verifyTurnstile } from "./spam";
 import { createStore, type Store } from "./store";
@@ -26,11 +27,14 @@ app.use(
   "/api/*",
   cors({
     origin: (origin, c) => (origin && allowedOrigin(origin, c.env) ? origin : ""),
-    allowMethods: ["GET", "POST", "OPTIONS"],
+    allowMethods: ["GET", "POST", "PUT", "PATCH", "OPTIONS"],
+    credentials: true,
     allowHeaders: ["Content-Type", "Accept"],
     maxAge: 600,
   }),
 );
+
+app.route("/api/admin", admin);
 
 app.get("/api/health", (c) => c.json({ ok: true, store: c.env.STORE === "memory" ? "memory" : "mongo" }));
 

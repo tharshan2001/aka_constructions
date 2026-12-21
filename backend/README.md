@@ -1,7 +1,15 @@
 # AKA API (Cloudflare Worker + MongoDB Atlas)
 
-Implements docs/backend-plan.md. Today: Phase 1 (data layer), Phase 3 (quote API), and the
-local half of the Phase 0 spike. Admin API/UI, build bridge and media are not built yet.
+Implements docs/backend-plan.md. Today: data layer, quote API, admin API (src/admin.ts) and the local half
+of the Phase 0 spike. The admin UI is the site's /manage page. Build bridge and media are not built yet.
+
+## Admin API (`/api/admin/*`, editors only)
+Every request needs a valid Cloudflare Access JWT for an email in `ADMIN_EMAILS`; changes also need an allowed
+`Origin`. Local dev: set `STORE=memory` and `ADMIN_DEV_EMAIL=you@local.test` in `.dev.vars` (ignored with a real DB).
+`GET /me`, `GET /content`, `GET|PUT /content/:name` (PUT needs `expectedUpdatedAt`, 409 on conflict),
+`GET /content/:name/revisions`, `POST /content/:name/restore`, `GET /leads`, `PATCH /leads/:id`,
+`GET|POST /publish` (needs `DEPLOY_HOOK_URL`; one build per 5 minutes).
+Secrets/vars: `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ADMIN_EMAILS`, `DEPLOY_HOOK_URL`.
 
 ```
 backend/

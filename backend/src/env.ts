@@ -12,4 +12,14 @@ export type Env = {
   SPIKE_KEY?: string;
   /** Cloudflare Turnstile secret. Unset = CAPTCHA check skipped. */
   TURNSTILE_SECRET?: string;
+  /** Cloudflare Access team domain, e.g. "company.cloudflareaccess.com". */
+  ACCESS_TEAM_DOMAIN?: string;
+  /** Audience tag of the Access application that protects /admin and /api/admin. */
+  ACCESS_AUD?: string;
+  /** Comma-separated editor emails allowed to use the admin API. */
+  ADMIN_EMAILS?: string;
+  /** Local development only (needs STORE=memory): act as this editor without Access. */
+  ADMIN_DEV_EMAIL?: string;
+  /** Cloudflare Pages deploy hook URL (secret). Unset = Publish returns 501. */
+  DEPLOY_HOOK_URL?: string;
 };

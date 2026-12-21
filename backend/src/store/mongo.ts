@@ -1,4 +1,4 @@
-import { MongoClient, type Collection, type Db, type MongoClientOptions } from "mongodb";
+import { MongoClient, ObjectId, type Collection, type Db, type MongoClientOptions } from "mongodb";
 import { ensureIndexes } from "./indexes.mjs";
 import { ConflictError, type ContentDoc, type Lead, type Store } from "./types";
 
@@ -50,7 +50,13 @@ export class MongoStore implements Store {
     await (await this.leads()).insertOne({ ...lead });
   }
   async listLeads(limit: number) {
-    return (await this.leads()).find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(limit).toArray() as Promise<Lead[]>;
+    const rows = await (await this.leads()).find({}).sort({ createdAt: -1 }).limit(limit).toArray();
+    return rows.map(({ _id, ...lead }) => ({ ...(lead as Lead), id: String(_id) }));
+  }
+  async updateLeadStatus(id: string, status: Lead["status"]) {
+    if (!ObjectId.isValid(id)) return false;
+    const result = await (await this.leads()).updateOne({ _id: new ObjectId(id) } as never, { $set: { status } });
+    return result.matchedCount > 0;
   }
   async countRecentLeads(ipHash: string, since: Date) {
     return (await this.leads()).countDocuments({ ipHash, createdAt: { $gte: since } });

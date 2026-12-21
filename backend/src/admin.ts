@@ -1,0 +1,180 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { contentSchemas } from "../../shared/content-schemas.mjs";
+import projects from "../../content/projects.json";
+import services from "../../content/services.json";
+import testimonials from "../../content/testimonials.json";
+import stats from "../../content/stats.json";
+import process_ from "../../content/process.json";
+import settings from "../../content/settings.json";
+import { authenticate } from "./admin-auth";
+import type { Env } from "./env";
+import { allowedOrigin } from "./spam";
+import { ConflictError, createStore, type Lead, type Store } from "./store";
+
+type Vars = { email: string; store: Store };
+
+/** Committed JSON is the seed and the offline fallback: used until an editor saves a name for the first time. */
+const SEED: Record<string, unknown> = { projects, services, testimonials, stats, process: process_, settings };
+const NAMES = Object.keys(contentSchemas);
+const LEAD_STATUSES: Lead["status"][] = ["new", "contacted", "closed"];
+const PUBLISH_COOLDOWN_MS = 5 * 60 * 1000;
+
+export const admin = new Hono<{ Bindings: Env; Variables: Vars }>();
+
+admin.use("*", async (c, next) => {
+  // The Access cookie is sent automatically by browsers, so changes must come from our own site (CSRF).
+  if (c.req.method !== "GET" && c.req.method !== "OPTIONS") {
+    const origin = c.req.header("origin");
+    if (!origin || !allowedOrigin(origin, c.env)) return c.json({ ok: false, error: "forbidden" }, 403);
+  }
+  const email = await authenticate(c.req.raw, c.env);
+  if (!email) return c.json({ ok: false, error: "unauthorized" }, 401);
+  c.set("email", email);
+  const store = createStore(c.env);
+  c.set("store", store);
+  try {
+    await next();
+  } finally {
+    try {
+      c.executionCtx.waitUntil(store.close());
+    } catch {
+      await store.close();
+    }
+  }
+});
+
+const knownName = (name: string): name is keyof typeof contentSchemas => NAMES.includes(name);
+
+function validate(name: keyof typeof contentSchemas, data: unknown) {
+  const result = contentSchemas[name].safeParse(data);
+  if (result.success) return { ok: true as const, data: result.data };
+  const errors = result.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+  return { ok: false as const, errors };
+}
+
+const parseDate = (value: unknown) => {
+  if (value === null || value === undefined) return null;
+  const date = new Date(String(value));
+  return Number.isNaN(date.getTime()) ? undefined : date;
+};
+
+admin.get("/me", (c) => c.json({ ok: true, email: c.get("email") }));
+
+admin.get("/content", async (c) => {
+  const store = c.get("store");
+  const items = await Promise.all(
+    NAMES.map(async (name) => {
+      const doc = await store.getContent(name);
+      return { name, source: doc ? "database" : "seed", updatedAt: doc?.updatedAt ?? null, updatedBy: doc?.updatedBy ?? null };
+    }),
+  );
+  return c.json({ ok: true, items });
+});
+
+admin.get("/content/:name", async (c) => {
+  const name = c.req.param("name");
+  if (!knownName(name)) return c.json({ ok: false, error: "not_found" }, 404);
+  const doc = await c.get("store").getContent(name);
+  return c.json({
+    ok: true,
+    name,
+    source: doc ? "database" : "seed",
+    data: doc ? doc.data : SEED[name],
+    // The admin form is generated from this, so a new field is one edit in shared/content-schemas.mjs.
+    schema: z.toJSONSchema(contentSchemas[name], { io: "input", unrepresentable: "any" }),
+    updatedAt: doc?.updatedAt ?? null,
+    updatedBy: doc?.updatedBy ?? null,
+  });
+});
+
+admin.put("/content/:name", async (c) => {
+  const name = c.req.param("name");
+  if (!knownName(name)) return c.json({ ok: false, error: "not_found" }, 404);
+  const body = (await c.req.json().catch(() => null)) as { data?: unknown; expectedUpdatedAt?: unknown } | null;
+  if (!body || !("data" in body)) return c.json({ ok: false, error: "bad_request" }, 400);
+  const expected = parseDate(body.expectedUpdatedAt);
+  if (expected === undefined) return c.json({ ok: false, error: "bad_request" }, 400);
+
+  const checked = validate(name, body.data);
+  if (!checked.ok) return c.json({ ok: false, error: "invalid", errors: checked.errors }, 400);
+  try {
+    const doc = await c.get("store").putContent(name, checked.data, c.get("email"), expected);
+    return c.json({ ok: true, updatedAt: doc.updatedAt, updatedBy: doc.updatedBy });
+  } catch (error) {
+    if (error instanceof ConflictError) return c.json({ ok: false, error: "conflict", message: error.message }, 409);
+    throw error;
+  }
+});
+
+admin.get("/content/:name/revisions", async (c) => {
+  const name = c.req.param("name");
+  if (!knownName(name)) return c.json({ ok: false, error: "not_found" }, 404);
+  const items = await c.get("store").listRevisions(name, 20);
+  return c.json({ ok: true, items: items.map((r) => ({ updatedAt: r.updatedAt, updatedBy: r.updatedBy })) });
+});
+
+/** Restoring writes the old value as a NEW save, so the restore itself can be undone. */
+admin.post("/content/:name/restore", async (c) => {
+  const name = c.req.param("name");
+  if (!knownName(name)) return c.json({ ok: false, error: "not_found" }, 404);
+  const body = (await c.req.json().catch(() => null)) as { revisionUpdatedAt?: unknown; expectedUpdatedAt?: unknown } | null;
+  const target = parseDate(body?.revisionUpdatedAt);
+  const expected = parseDate(body?.expectedUpdatedAt);
+  if (!target || expected === undefined) return c.json({ ok: false, error: "bad_request" }, 400);
+
+  const store = c.get("store");
+  const revision = (await store.listRevisions(name, 50)).find((r) => r.updatedAt.getTime() === target.getTime());
+  if (!revision) return c.json({ ok: false, error: "not_found" }, 404);
+  const checked = validate(name, revision.data);
+  if (!checked.ok) return c.json({ ok: false, error: "invalid", errors: checked.errors }, 400);
+  try {
+    const doc = await store.putContent(name, checked.data, c.get("email"), expected);
+    return c.json({ ok: true, updatedAt: doc.updatedAt });
+  } catch (error) {
+    if (error instanceof ConflictError) return c.json({ ok: false, error: "conflict", message: error.message }, 409);
+    throw error;
+  }
+});
+
+admin.get("/leads", async (c) => {
+  const limit = Math.min(Math.max(Number(c.req.query("limit") ?? 100) || 100, 1), 500);
+  const leads = await c.get("store").listLeads(limit);
+  // The IP hash is only for rate limiting; editors never need it.
+  return c.json({ ok: true, items: leads.map(({ ipHash: _ipHash, ...lead }) => lead) });
+});
+
+admin.patch("/leads/:id", async (c) => {
+  const body = (await c.req.json().catch(() => null)) as { status?: Lead["status"] } | null;
+  if (!body?.status || !LEAD_STATUSES.includes(body.status)) return c.json({ ok: false, error: "bad_request" }, 400);
+  const found = await c.get("store").updateLeadStatus(c.req.param("id"), body.status);
+  return found ? c.json({ ok: true }) : c.json({ ok: false, error: "not_found" }, 404);
+});
+
+/** Publish rebuilds the site from the saved content. Saves never rebuild; one build per cooldown (R11). */
+admin.post("/publish", async (c) => {
+  const hook = c.env.DEPLOY_HOOK_URL;
+  if (!hook) return c.json({ ok: false, error: "publish_not_configured" }, 501);
+  const store = c.get("store");
+
+  const last = await store.getContent("_publish");
+  const lastAt = last ? new Date((last.data as { at: string }).at).getTime() : 0;
+  const wait = lastAt + PUBLISH_COOLDOWN_MS - Date.now();
+  if (wait > 0) return c.json({ ok: false, error: "cooldown", retryAfterSeconds: Math.ceil(wait / 1000) }, 429);
+
+  // Record first: two editors pressing Publish together cannot both pass the optimistic lock.
+  try {
+    await store.putContent("_publish", { at: new Date().toISOString(), by: c.get("email") }, c.get("email"), last?.updatedAt ?? null);
+  } catch (error) {
+    if (error instanceof ConflictError) return c.json({ ok: false, error: "cooldown", retryAfterSeconds: 300 }, 429);
+    throw error;
+  }
+  const response = await fetch(hook, { method: "POST" }).catch(() => null);
+  if (!response?.ok) return c.json({ ok: false, error: "deploy_hook_failed" }, 502);
+  return c.json({ ok: true, startedAt: new Date().toISOString() });
+});
+
+admin.get("/publish", async (c) => {
+  const last = await c.get("store").getContent("_publish");
+  return c.json({ ok: true, last: last ? last.data : null });
+});
