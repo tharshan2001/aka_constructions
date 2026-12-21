@@ -9,7 +9,7 @@ const HouseTimelapse = dynamic(() => import("./HouseTimelapse").then((m) => m.Ho
 
 /**
  * Stands in for the timelapse until it is near the viewport. It keeps the same id and roughly the same height
- * (intro block plus the 700vh scroll track) so the page does not jump and "#build-sequence" links still land here.
+ * (intro block plus the 350vh scroll track) so the page does not jump and "#build-sequence" links still land here.
  */
 export function LazyHouseTimelapse() {
   const ref = useRef<HTMLElement>(null);
@@ -19,8 +19,9 @@ export function LazyHouseTimelapse() {
     const el = ref.current;
     if (!el) return;
     if (!("IntersectionObserver" in window)) {
-      setNear(true);
-      return;
+      // Very old browsers: no way to tell when it is near, so load it right after mount.
+      const frame = requestAnimationFrame(() => setNear(true));
+      return () => cancelAnimationFrame(frame);
     }
     const io = new IntersectionObserver(
       (entries) => {
@@ -43,7 +44,7 @@ export function LazyHouseTimelapse() {
       id="build-sequence"
       aria-label="Construction timelapse"
       className="border-t border-charcoal-border bg-charcoal-deep"
-      style={{ minHeight: "calc(700vh + 320px)" }}
+      style={{ minHeight: "calc(350vh + 320px)" }}
     />
   );
 }

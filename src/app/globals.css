@@ -52,6 +52,12 @@
     scroll-behavior: smooth;
   }
 
+  /* The sticky header is 80px tall: keep anchored sections from landing underneath it. */
+  section[id],
+  footer[id] {
+    scroll-margin-top: 80px;
+  }
+
   body {
     overflow-x: hidden;
     font-family: var(--font-inter), Inter, sans-serif;
