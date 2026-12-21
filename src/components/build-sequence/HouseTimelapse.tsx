@@ -29,6 +29,8 @@ const VIEWS = [
 const ROOMS = [
   { id: "living", label: "Living room", text: "Sofa, armchair and coffee table beside the stone feature wall." },
   { id: "stair", label: "Staircase and dining", text: "The timber staircase rises past the dining area." },
+  { id: "bed", label: "Bedroom", text: "A four-poster bed with nightstands and a low sideboard on the first floor." },
+  { id: "bath", label: "Bathroom", text: "Vanity with a wide mirror, freestanding tub and glass screen." },
   { id: "lounge", label: "Upper lounge", text: "The open second-floor lounge, looking through the glazing to the city." },
 ] as const;
 const LIGHT = [
