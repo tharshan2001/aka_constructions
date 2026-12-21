@@ -3,269 +3,226 @@
 import { useEffect, useRef, useState } from "react";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const HEADER = 80; // sticky header height (h-20)
 
 const STAGES = [
-  ["Empty land", "The plot as surveyed: level ground, road frontage, nothing built."],
-  ["Site preparation", "Hoarding goes up, the site is cleared and machinery arrives."],
-  ["Excavation", "Trenches are dug to the foundation depth."],
-  ["Foundation", "Footings and ground beams are reinforced and poured."],
-  ["Ground floor frame", "Columns and the first slab define the carport and entrance."],
-  ["First floor frame", "The structure rises; scaffolding follows the walls."],
-  ["Second floor frame", "Third storey and roof slab complete the concrete frame."],
-  ["Roof, masonry and plaster", "The roof slab goes on and masonry and plaster close in the building."],
-  ["Facade and glazing", "Windows, balcony glass, timber cladding and the rooftop pergola."],
-  ["External works and landscape", "Gate, boundary walls, paving, carport, palms and planting finish the plot."],
-  ["Completion", "Golden hour: the finished house with its lights on."],
+  "Empty land",
+  "Site preparation",
+  "Excavation",
+  "Foundation",
+  "Ground floor frame",
+  "First floor frame",
+  "Second floor frame",
+  "Roof, masonry and plaster",
+  "Facade and glazing",
+  "External works and landscape",
+  "Completion",
 ] as const;
 
-const VIEWS = [
-  { id: "front", label: "Front" },
-  { id: "orbit", label: "Three-quarter" },
-  { id: "aerial", label: "Aerial" },
-  { id: "interior", label: "Interior" },
-] as const;
-
+const ANGLES = ["front", "orbit", "aerial"] as const;
 const ROOMS = [
-  { id: "living", label: "Living room", text: "Sofa, armchair and coffee table beside the stone feature wall." },
-  { id: "stair", label: "Staircase and dining", text: "The timber staircase rises past the dining area." },
-  { id: "bed", label: "Bedroom", text: "A four-poster bed with nightstands and a low sideboard on the first floor." },
-  { id: "bath", label: "Bathroom", text: "Vanity with a wide mirror, freestanding tub and glass screen." },
-  { id: "lounge", label: "Upper lounge", text: "The open second-floor lounge, looking through the glazing to the city." },
-] as const;
-const LIGHT = [
-  { id: "day", label: "Daylight" },
-  { id: "eve", label: "Golden hour" },
+  { id: "living", label: "Living room" },
+  { id: "stair", label: "Staircase and dining" },
+  { id: "bed", label: "Bedroom" },
+  { id: "bath", label: "Bathroom" },
+  { id: "lounge", label: "Upper lounge" },
 ] as const;
 
-type View = (typeof VIEWS)[number]["id"];
-type Room = (typeof ROOMS)[number]["id"];
-type Light = (typeof LIGHT)[number]["id"];
-const frame = (view: View, n: number) => `${BASE}/house/${view}_${String(n).padStart(2, "0")}.webp`;
-const interior = (room: Room, light: Light) => `${BASE}/house/int_${room}_${light}.webp`;
+type Angle = (typeof ANGLES)[number];
 
+type Slide = {
+  src: string;
+  /** The front camera is portrait, so it is shown whole over a blurred copy of itself. */
+  contain: boolean;
+  label: string;
+  caption: string;
+  step: number; // 0..10 while building, -1 inside
+  hold: number; // milliseconds on screen
+  drift: boolean; // slow push-in, used for the interior shots
+};
+
+const frame = (angle: Angle, n: number) => `${BASE}/house/${angle}_${String(n).padStart(2, "0")}.webp`;
+const interior = (room: string, light: string) => `${BASE}/house/int_${room}_${light}.webp`;
+const pick = <T,>(items: readonly T[]) => items[Math.floor(Math.random() * items.length)];
+
+const BUILD_HOLD = 1000;
+const FINISH_HOLD = 2600;
+const OTHER_HOLD = 2800;
+const ROOM_HOLD = 3600;
+
+const ANGLE_NAMES: Record<Angle, string> = { front: "Front view", orbit: "Three-quarter view", aerial: "Aerial view" };
+
+/**
+ * One round, always in this order: the construction timelapse first, then the finished house from the other
+ * cameras, then three random rooms in random light. The very first round builds from the front camera.
+ */
+function makePlan(previous: Angle | null): { slides: Slide[]; angle: Angle } {
+  const angle = previous === null ? "front" : pick(ANGLES.filter((a) => a !== previous));
+  const slides: Slide[] = STAGES.map((name, i) => ({
+    src: frame(angle, i),
+    contain: angle === "front",
+    label: "Building",
+    caption: name,
+    step: i,
+    hold: i === STAGES.length - 1 ? FINISH_HOLD : BUILD_HOLD,
+    drift: false,
+  }));
+  for (const other of ANGLES.filter((a) => a !== angle).sort(() => Math.random() - 0.5)) {
+    slides.push({
+      src: frame(other, STAGES.length - 1),
+      contain: other === "front",
+      label: "Finished",
+      caption: ANGLE_NAMES[other],
+      step: -1,
+      hold: OTHER_HOLD,
+      drift: other !== "front",
+    });
+  }
+  const rooms = [...ROOMS].sort(() => Math.random() - 0.5).slice(0, 3);
+  for (const room of rooms) {
+    slides.push({
+      src: interior(room.id, pick(["day", "eve"])),
+      contain: false,
+      label: "Inside",
+      caption: room.label,
+      step: -1,
+      hold: ROOM_HOLD,
+      drift: true,
+    });
+  }
+  return { slides, angle };
+}
+
+function Frame({ slide, animate }: { slide: Slide; animate: boolean }) {
+  const fade = animate ? "tl-fade" : "";
+  return (
+    <div className={`absolute inset-0 ${fade}`}>
+      {slide.contain ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={slide.src} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-45 blur-3xl" draggable={false} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={slide.src} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-contain" draggable={false} />
+        </>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={slide.src}
+          alt=""
+          aria-hidden="true"
+          className={`absolute inset-0 h-full w-full object-cover ${slide.drift && animate ? "tl-drift" : ""}`}
+          style={slide.drift && animate ? { animationDuration: `${slide.hold + 700}ms` } : undefined}
+          draggable={false}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * A silent, self-playing film with no controls: the construction timelapse first, then the finished house from the
+ * other cameras, then a few random rooms, then it starts over from a different camera. It plays only while on screen.
+ */
 export function HouseTimelapse() {
-  const track = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<View>("front");
-  const [p, setP] = useState(0); // stage position, 0..10
-  const [auto, setAuto] = useState(false);
-  const [room, setRoom] = useState<Room>("living");
-  const [light, setLight] = useState<Light>("day");
-  const inside = view === "interior";
+  const stage = useRef<HTMLDivElement>(null);
+  // Planned once, on the client only (this component is never rendered on the server, so random choices are safe).
+  const [start] = useState(() => ({
+    plan: makePlan(null),
+    still: typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  }));
+  const still = start.still; // reduced motion: one still picture of the finished house, no playback
+  const anglePrev = useRef<Angle>(start.plan.angle);
+  const [slides, setSlides] = useState<Slide[]>(still ? [start.plan.slides[STAGES.length - 1]] : start.plan.slides);
+  const [index, setIndex] = useState(0);
+  const [prev, setPrev] = useState<Slide | null>(null);
+  const [visible, setVisible] = useState(false);
+  const [tabShown, setTabShown] = useState(true);
 
-  // scroll position -> stage position
+  // Play only while the film is on screen and the tab is in front.
   useEffect(() => {
-    const onScroll = () => {
-      const t = track.current;
-      if (!t) return;
-      const r = t.getBoundingClientRect();
-      const max = r.height - (window.innerHeight - HEADER);
-      setP(Math.min(Math.max((HEADER - r.top) / max, 0), 1) * 10);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    onScroll();
+    const el = stage.current;
+    if (!el) return;
+    const io = new IntersectionObserver((entries) => setVisible(entries.some((e) => e.isIntersecting)), { threshold: 0.25 });
+    io.observe(el);
+    const onVisibility = () => setTabShown(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 
-  // preload every frame of the active view so scrubbing never stalls
+  // Fetch the pictures of a round ahead of time so a cut never waits for the network.
   useEffect(() => {
-    if (view === "interior") {
-      for (const r of ROOMS) for (const l of LIGHT) { const im = new Image(); im.src = interior(r.id, l.id); }
-      return;
+    for (const slide of slides) {
+      const image = new Image();
+      image.src = slide.src;
     }
-    for (let i = 0; i <= 10; i++) {
-      const im = new Image();
-      im.src = frame(view, i);
-    }
-  }, [view]);
+  }, [slides]);
 
-  const trackTop = () => window.scrollY + track.current!.getBoundingClientRect().top - HEADER;
-  const trackSpan = () => track.current!.offsetHeight - (window.innerHeight - HEADER);
-
-  // "Play" auto-scrolls through the pinned section; any wheel/touch/key stops it
+  // The clock: stay on a picture for its hold time, then move on; after the last, plan a new round.
   useEffect(() => {
-    if (!auto) return;
-    let raf = 0;
-    const end = () => trackTop() + trackSpan();
-    const step = () => {
-      if (window.scrollY >= end() - 1) {
-        setAuto(false);
-        return;
+    if (still || !visible || !tabShown || slides.length === 0) return;
+    const timer = window.setTimeout(() => {
+      setPrev(slides[index]);
+      if (index + 1 < slides.length) {
+        setIndex(index + 1);
+      } else {
+        const plan = makePlan(anglePrev.current);
+        anglePrev.current = plan.angle;
+        setSlides(plan.slides);
+        setIndex(0);
       }
-      window.scrollTo({ top: window.scrollY + 2.4, behavior: "instant" });
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    const stop = () => setAuto(false);
-    window.addEventListener("wheel", stop, { passive: true });
-    window.addEventListener("touchstart", stop, { passive: true });
-    window.addEventListener("keydown", stop);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("wheel", stop);
-      window.removeEventListener("touchstart", stop);
-      window.removeEventListener("keydown", stop);
-    };
-  }, [auto]);
+    }, slides[index].hold);
+    return () => window.clearTimeout(timer);
+  }, [index, slides, still, visible, tabShown]);
 
-  const play = () => {
-    window.scrollTo({ top: trackTop(), behavior: "instant" });
-    setAuto(true);
-  };
-  const jump = (i: number) => {
-    setAuto(false);
-    window.scrollTo({ top: trackTop() + (i / 10) * trackSpan(), behavior: "smooth" });
-  };
-
-  const a = Math.min(Math.floor(p), 10);
-  const b = Math.min(a + 1, 10);
-  const mix = p - a;
-  const idx = Math.round(p);
-  const cur = STAGES[idx];
-  const rm = ROOMS.find((r) => r.id === room)!;
-  const stageView: Exclude<View, "interior"> = view === "interior" ? "front" : view;
+  const current = slides[index];
 
   return (
-    <section id="build-sequence" className="border-t border-charcoal-border bg-charcoal-deep">
-      <div className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8 lg:pt-24">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <div>
-            <p className="mb-2 font-display text-xs font-bold uppercase tracking-[0.2em] text-brand">
-              Construction timelapse
-            </p>
-            <h2 className="font-display text-3xl font-extrabold leading-tight text-white sm:text-4xl">
-              From empty plot to <span className="text-brand">finished home</span>.
-            </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-400 sm:text-base">
-              Scroll to build the house, one stage at a time. Same plot, same camera, eleven stages, from bare
-              land through foundations and frame to the golden-hour reveal.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-4">
-          <a href="#about" className="text-xs font-bold uppercase tracking-wider text-slate-300 underline decoration-brand underline-offset-4 transition-colors hover:text-white">
-            Skip timelapse
-          </a>
-          <button
-            type="button"
-            onClick={play}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-5 py-3 font-display text-sm font-bold text-brand-ink transition hover:bg-brand-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-          >
-            <span aria-hidden>▶</span> Play timelapse
-          </button>
-          </div>
+    <section id="build-sequence" className="border-t border-charcoal-border bg-charcoal py-16 lg:py-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mb-10 max-w-2xl">
+          <p className="mb-2 font-display text-xs font-bold uppercase tracking-[0.2em] text-brand">How a build unfolds</p>
+          <h2 className="font-display text-3xl font-extrabold leading-tight text-white sm:text-4xl">
+            From empty plot to <span className="text-brand">finished home.</span>
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate-300 sm:text-base">
+            One house, built in eleven stages from bare land to the golden-hour reveal, then a look inside.
+          </p>
         </div>
-      </div>
 
-      {/* tall track: the pinned stage stays in view while the page scrolls through it */}
-      <div ref={track} className="relative mx-auto mt-8 max-w-7xl px-4 sm:px-6 lg:px-8" style={{ height: "350vh" }}>
-        <div className="sticky" style={{ top: HEADER, height: `calc(100vh - ${HEADER}px)`, paddingBottom: 16 }}>
-          <div className="relative h-full overflow-hidden rounded-2xl border border-charcoal-border bg-[#070C17] shadow-2xl">
-            {inside ? (
-              <>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img key={`${room}-${light}`} src={interior(room, light)} alt={`${rm.label}, ${light === "day" ? "daylight" : "golden hour"}`} className="absolute inset-0 h-full w-full object-cover" draggable={false} />
-              </>
-            ) : (
-              <>
-                {/* blurred backdrop fills the side bars of portrait frames */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={frame(stageView, a)} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-125 object-cover opacity-45 blur-3xl" draggable={false} />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={frame(stageView, a)} alt="" className="absolute inset-0 h-full w-full object-contain" draggable={false} />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={frame(stageView, b)}
-                  alt={`${cur[0]}, ${stageView} view`}
-                  className="absolute inset-0 h-full w-full object-contain"
-                  style={{ opacity: mix }}
-                  draggable={false}
-                />
-              </>
-            )}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/75 to-transparent" />
+        <div
+          ref={stage}
+          role="img"
+          aria-label="A computer-generated timelapse of a house being built from empty land to completion, followed by views of its rooms."
+          className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-charcoal-border bg-charcoal-deep sm:aspect-video"
+        >
+          {prev && !still && <Frame key={`prev-${prev.src}`} slide={prev} animate={false} />}
+          {current && <Frame key={`${index}-${current.src}`} slide={current} animate={!still} />}
 
-            <div className="absolute left-4 top-4 flex gap-1 rounded-full border border-white/15 bg-black/40 p-1 backdrop-blur" role="tablist" aria-label="Camera view">
-              {VIEWS.map((v) => (
-                <button
-                  key={v.id}
-                  role="tab"
-                  aria-selected={v.id === view}
-                  onClick={() => setView(v.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                    v.id === view ? "bg-white text-black" : "text-white/80 hover:text-white"
-                  }`}
-                >
-                  {v.label}
-                </button>
-              ))}
-            </div>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-charcoal-deep/90 to-transparent" />
 
-            {inside && (
-              <div className="absolute left-4 top-16 flex max-w-[calc(100%-2rem)] flex-wrap items-center gap-2">
-                <div className="flex gap-1 rounded-full border border-white/15 bg-black/40 p-1 backdrop-blur" role="tablist" aria-label="Room">
-                  {ROOMS.map((r) => (
-                    <button key={r.id} role="tab" aria-selected={r.id === room} onClick={() => setRoom(r.id)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${r.id === room ? "bg-brand text-brand-ink" : "text-white/80 hover:text-white"}`}>
-                      {r.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-1 rounded-full border border-white/15 bg-black/40 p-1 backdrop-blur" role="tablist" aria-label="Lighting">
-                  {LIGHT.map((l) => (
-                    <button key={l.id} role="tab" aria-selected={l.id === light} onClick={() => setLight(l.id)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${l.id === light ? "bg-white text-black" : "text-white/80 hover:text-white"}`}>
-                      {l.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="absolute bottom-5 left-5 right-16 max-w-md text-white sm:bottom-7 sm:left-7">
-              {inside ? (
-                <>
-                  <div className="font-display text-sm font-bold tracking-widest text-brand">INTERIOR</div>
-                  <h3 className="mt-1 font-display text-2xl font-extrabold leading-tight sm:text-3xl">{rm.label}</h3>
-                  <p className="mt-1 text-sm text-white/80">{rm.text}</p>
-                </>
-              ) : (
-                <>
-                  <div className="font-display text-sm font-bold tracking-widest text-brand">
-                    {String(idx + 1).padStart(2, "0")} <span className="text-white/50">/ 11</span>
-                  </div>
-                  <h3 className="mt-1 font-display text-2xl font-extrabold leading-tight sm:text-3xl">{cur[0]}</h3>
-                  <p className="mt-1 text-sm text-white/80">{cur[1]}</p>
-                </>
-              )}
-            </div>
-
-            {!inside && (
-              <ol className="absolute right-4 top-1/2 flex -translate-y-1/2 flex-col gap-2.5" aria-label="Stages">
-                {STAGES.map((s, i) => (
-                  <li key={s[0]}>
-                    <button
-                      type="button"
-                      title={s[0]}
-                      aria-label={`Stage ${i + 1}: ${s[0]}`}
-                      onClick={() => jump(i)}
-                      className={`block h-2.5 w-2.5 rounded-full border transition ${
-                        i === idx ? "scale-125 border-brand bg-brand" : i < idx ? "border-white/70 bg-white/70" : "border-white/50 bg-transparent"
+          {current && (
+            <div aria-hidden="true" className="pointer-events-none absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">{still ? "Completed" : current.label}</p>
+              <p className="mt-1 font-display text-xl font-extrabold leading-tight text-white sm:text-2xl">{still ? STAGES[STAGES.length - 1] : current.caption}</p>
+              {!still && (
+                <div className="mt-3 flex max-w-xs gap-1">
+                  {STAGES.map((name, i) => (
+                    <span
+                      key={name}
+                      className={`h-0.5 flex-1 rounded-full transition-colors duration-500 ${
+                        current.step < 0 || i <= current.step ? "bg-brand" : "bg-white/25"
                       }`}
                     />
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
-      </div>
 
-      <div className="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8">
-        <p className="text-xs leading-relaxed text-slate-500">
+        <p className="mt-4 text-xs leading-relaxed text-slate-400">
           Visualisation of the construction process, not actual site footage. Images are computer-generated. Car model:
           “Red SUV - PSX Car” (itch.io), CC0. Furniture, plants, textures and skies: Poly Haven, CC0. Plant assets by Peak&amp;Tower Flora.
         </p>
