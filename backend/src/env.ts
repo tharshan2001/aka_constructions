@@ -33,4 +33,8 @@ export type Env = {
   GITHUB_API_URL?: string;
   /** Publish option B: a URL that starts a build when POSTed (a Pages deploy hook, any CI hook) (secret). */
   DEPLOY_HOOK_URL?: string;
+  /** Google Places API (New) key with only the Places API enabled (secret). Unset = no Google reviews. */
+  GOOGLE_PLACES_API_KEY?: string;
+  /** Place ID of the Google Business Profile, e.g. "ChIJ...". */
+  GOOGLE_PLACE_ID?: string;
 };

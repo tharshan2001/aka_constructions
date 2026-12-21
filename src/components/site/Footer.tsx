@@ -9,7 +9,6 @@ const quickLinks = [
   { label: "Services", href: "#services" },
   { label: "Projects", href: "#projects" },
   { label: "Our Process", href: "#process" },
-  { label: "Careers", href: "#footer" },
   { label: "Contact Us", href: "#footer" },
 ];
 
@@ -27,16 +26,18 @@ const companyLinks = [
   { label: "Our Team", href: "#about" },
   { label: "Why Choose Us", href: "#about" },
   { label: "Sustainability", href: "#about" },
-  { label: "News & Insights", href: "#projects" },
-  { label: "Careers", href: "#footer" },
 ];
 
-const socials: { label: string; icon: IconName; filled?: boolean }[] = [
-  { label: "Facebook", icon: "facebook", filled: true },
-  { label: "Instagram", icon: "instagram" },
-  { label: "LinkedIn", icon: "linkedin", filled: true },
-  { label: "YouTube", icon: "youtube", filled: true },
+// Profile addresses are edited in the CMS (Settings > Footer > Social links). Empty ones are not shown.
+const socialIcons: { key: keyof typeof settings.footer.social; label: string; icon: IconName; filled?: boolean }[] = [
+  { key: "facebook", label: "Facebook", icon: "facebook", filled: true },
+  { key: "instagram", label: "Instagram", icon: "instagram" },
+  { key: "linkedin", label: "LinkedIn", icon: "linkedin", filled: true },
+  { key: "youtube", label: "YouTube", icon: "youtube", filled: true },
 ];
+const socials = socialIcons
+  .map((social) => ({ ...social, href: settings.footer.social[social.key] }))
+  .filter((social) => social.href);
 
 export function Footer({ base = "" }: { base?: string }) {
   const to = (href: string) => (href.startsWith("#") ? `${base}${href}` : href);
@@ -51,11 +52,14 @@ export function Footer({ base = "" }: { base?: string }) {
             <p className="mb-5 mt-4 max-w-xs text-xs leading-relaxed text-slate-400">
               {settings.footer.blurb}
             </p>
+            {socials.length > 0 && (
             <div className="flex items-center gap-3 text-slate-300">
               {socials.map((social) => (
                 <a
                   key={social.label}
-                  href={to("#footer")}
+                  href={social.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   aria-label={social.label}
                   className="flex h-8 w-8 items-center justify-center rounded-full border border-charcoal-border transition-colors hover:border-brand hover:text-brand"
                 >
@@ -63,6 +67,7 @@ export function Footer({ base = "" }: { base?: string }) {
                 </a>
               ))}
             </div>
+            )}
           </div>
 
           <div className="lg:col-span-2">
@@ -148,15 +153,6 @@ export function Footer({ base = "" }: { base?: string }) {
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-charcoal-border pt-6 text-xs text-slate-400 sm:flex-row">
           <p>{settings.company.copyright}</p>
-          <div className="flex items-center gap-6">
-            <a href={to("#footer")} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
-              Privacy Policy
-            </a>
-            <span aria-hidden="true" className="h-3 w-px bg-charcoal-border" />
-            <a href={to("#footer")} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
-              Terms &amp; Conditions
-            </a>
-          </div>
         </div>
       </div>
     </footer>

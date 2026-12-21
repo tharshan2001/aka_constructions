@@ -4,6 +4,9 @@ import { z } from "zod";
 export const str = z.string().trim().min(1);
 export const url = z.string().min(1).refine((v) => /^(https?:\/\/|\/)/.test(v), "must be an http(s) URL or a /path");
 
+// A social profile address: left empty to hide that icon in the site footer.
+const optionalUrl = z.string().default("").refine((v) => v === "" || /^https:\/\//.test(v), "must be empty or an https:// URL");
+
 const list = (item) => z.object({ items: z.array(item).min(1) });
 
 export const contentSchemas = {
@@ -52,7 +55,10 @@ export const contentSchemas = {
       headingPrefix: str, headingHighlight: str, headingSuffix: str, body: str, button: str,
       image: url, imageAlt: str,
     }),
-    footer: z.object({ blurb: str }),
+    footer: z.object({
+      blurb: str,
+      social: z.object({ facebook: optionalUrl, instagram: optionalUrl, linkedin: optionalUrl, youtube: optionalUrl }),
+    }),
     forms: z.object({
       endpoint: z.string().default("").refine((v) => v === "" || /^https:\/\//.test(v), "must be empty or an https:// URL"),
       accessKey: z.string().default(""),

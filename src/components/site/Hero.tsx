@@ -26,7 +26,7 @@ export function Hero() {
         loop
         muted
         playsInline
-        preload="auto"
+        preload="metadata"
         onCanPlay={(event) => {
           event.currentTarget.play().catch(() => {});
         }}

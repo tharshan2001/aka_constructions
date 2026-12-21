@@ -1,6 +1,7 @@
-import { HouseTimelapse } from "@/components/build-sequence/HouseTimelapse";
+import { LazyHouseTimelapse } from "@/components/build-sequence/LazyHouseTimelapse";
 import { About } from "@/components/site/About";
 import { CtaBanner } from "@/components/site/CtaBanner";
+import { GoogleReviews } from "@/components/site/GoogleReviews";
 import { Footer } from "@/components/site/Footer";
 import { Header } from "@/components/site/Header";
 import { Hero } from "@/components/site/Hero";
@@ -19,12 +20,13 @@ export default function Home() {
         <main>
           <Hero />
           <StatsStrip />
-          <HouseTimelapse />
+          <LazyHouseTimelapse />
           <Services />
           <Projects />
           <About />
           <Process />
           <Testimonials />
+          <GoogleReviews />
           <CtaBanner />
         </main>
         <Footer />
