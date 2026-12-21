@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -84,9 +84,14 @@ export function LeadsPanel() {
         title="Quote requests"
         description={`${leads.length} request${leads.length === 1 ? "" : "s"}, ${fresh} new. Requests are deleted automatically after 12 months.`}
       >
-        <Button variant="outline" size="sm" onClick={load}>
-          <RefreshCw /> Refresh
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => api.exportLeads().catch((e) => toast.error(e instanceof Error ? e.message : "Export failed."))} disabled={leads.length === 0}>
+            <Download /> Export CSV
+          </Button>
+          <Button variant="outline" size="sm" onClick={load}>
+            <RefreshCw /> Refresh
+          </Button>
+        </div>
       </PageHeader>
       {leads.length === 0 ? (
         <p className="rounded-lg border bg-card p-10 text-center text-sm text-muted-foreground">No quote requests yet. They appear here when someone fills in the quote form.</p>

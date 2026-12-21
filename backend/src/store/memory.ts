@@ -41,6 +41,11 @@ export class MemoryStore implements Store {
   async listRevisions(name: string, limit: number) {
     return this.revisions.filter((r) => r.name === name).reverse().slice(0, limit);
   }
+  async exportAll(revisionsPerName: number) {
+    const content = [...this.content.values()].filter((d) => !d.name.startsWith("_"));
+    const revisions = content.flatMap((d) => this.revisions.filter((r) => r.name === d.name).reverse().slice(0, revisionsPerName));
+    return { content, revisions };
+  }
   async spike() {
     return { connectMs: 0, pingMs: 0, writeMs: 0, readDeleteMs: 0 };
   }

@@ -68,6 +68,7 @@ Editors save content in MongoDB; every site build copies it into `content/*.json
    `deploy-site.yml`); they go live with the next Publish. If `main` is protected against direct pushes,
    let this token's owner bypass the rule for `public/uploads/**`, or uploads will be refused (502).
    Editors can always paste an external image address instead.
+6. **Backups** use the same token and run nightly; see `docs/restore.md` (also the restore drill).
 
 ### 4. First deploy
 Actions tab -> **Deploy site (Cloudflare Pages)** -> Run workflow, then **Deploy API (Cloudflare

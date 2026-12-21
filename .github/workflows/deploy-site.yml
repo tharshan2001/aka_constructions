@@ -8,6 +8,8 @@ on:
     # Dashboard uploads commit images to main. Those go live with the next Publish, not one build per image.
     paths-ignore:
       - "public/uploads/**"
+      # Nightly content backups are commits too.
+      - "backups/**"
   workflow_dispatch:
 
 permissions:

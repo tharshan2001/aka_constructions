@@ -36,6 +36,8 @@ export interface Store {
   /** Optimistic lock: fails with ConflictError if expectedUpdatedAt no longer matches. Keeps a revision. */
   putContent(name: string, data: unknown, by: string, expectedUpdatedAt: Date | null): Promise<ContentDoc>;
   listRevisions(name: string, limit: number): Promise<ContentDoc[]>;
+  /** Everything editors saved, for backups: current content plus the newest revisions of each section. Internal "_" records are left out. */
+  exportAll(revisionsPerName: number): Promise<{ content: ContentDoc[]; revisions: ContentDoc[] }>;
   /** Round-trip timings for the go/no-go spike (docs/backend-plan.md section 5). */
   spike(): Promise<Record<string, number>>;
   close(): Promise<void>;

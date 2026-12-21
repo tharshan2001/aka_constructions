@@ -97,6 +97,14 @@ export class MongoStore implements Store {
     return rows.map((r) => ({ name, data: r.data, updatedAt: r.updatedAt, updatedBy: r.updatedBy }));
   }
 
+  async exportAll(revisionsPerName: number) {
+    const rows = await (await this.contentCol()).find({ _id: { $not: /^_/ } } as never).toArray();
+    const content = rows.map((r) => ({ name: r._id, data: r.data, updatedAt: r.updatedAt, updatedBy: r.updatedBy }));
+    const revisions: ContentDoc[] = [];
+    for (const doc of content) revisions.push(...(await this.listRevisions(doc.name, revisionsPerName)));
+    return { content, revisions };
+  }
+
   async spike() {
     const t0 = performance.now();
     const db = await this.database();

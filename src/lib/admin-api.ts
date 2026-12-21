@@ -21,6 +21,8 @@ export type Lead = { id: string; name: string; phone: string; service: string; i
 export type MediaItem = { name: string; size: number; url: string };
 export type Uploaded = { url: string; name: string; size: number; existed: boolean };
 
+export type BackupStatus = { at: string; result: "ok" | "failed" | "not_configured"; detail: string; by: string };
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string, public errors: FieldError[] = [], message?: string, public retryAfterSeconds?: number) {
     super(message ?? code);
@@ -62,6 +64,19 @@ export const api = {
     const form = new FormData();
     form.set("file", blob, name);
     return request<Uploaded>("/media", { method: "POST", body: form });
+  },
+  backupStatus: () => request<{ last: BackupStatus | null }>("/backup").then((r) => r.last),
+  runBackup: () => request<{ last: BackupStatus }>("/backup", { method: "POST" }).then((r) => r.last),
+  /** Downloads the quote requests as a spreadsheet file. */
+  exportLeads: async () => {
+    const response = await fetch(`${BASE}/api/admin/export/leads`, { credentials: "include" }).catch(() => null);
+    if (!response?.ok) throw new ApiError(response?.status ?? 0, "export_failed", [], "Could not export the requests. Try again.");
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `quote-requests-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
   },
   publish: () => request<{ startedAt: string }>("/publish", { method: "POST" }),
 };

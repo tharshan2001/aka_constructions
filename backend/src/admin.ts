@@ -8,6 +8,7 @@ import stats from "../../content/stats.json";
 import process_ from "../../content/process.json";
 import settings from "../../content/settings.json";
 import { authenticate } from "./admin-auth";
+import { readBackupStatus, runBackup } from "./backup";
 import { media } from "./media";
 import type { Env } from "./env";
 import { allowedOrigin } from "./spam";
@@ -205,4 +206,29 @@ admin.post("/publish", async (c) => {
 admin.get("/publish", async (c) => {
   const last = await c.get("store").getContent("_publish");
   return c.json({ ok: true, last: last ? last.data : null });
+});
+
+admin.get("/backup", async (c) => c.json({ ok: true, last: await readBackupStatus(c.get("store")) }));
+
+admin.post("/backup", async (c) => {
+  const store = c.get("store");
+  const last = await readBackupStatus(store);
+  if (last && Date.now() - new Date(last.at).getTime() < 30_000) return c.json({ ok: false, error: "cooldown", retryAfterSeconds: 30 }, 429);
+  const status = await runBackup(c.env, store, c.get("email"));
+  return c.json({ ok: status.result === "ok", last: status }, status.result === "ok" ? 200 : status.result === "not_configured" ? 501 : 502);
+});
+
+/** Spreadsheet-safe cell: quotes doubled, and text that starts like a formula is defanged. */
+const csvCell = (value: string) => {
+  const risky = /^[=+\-@\t\r]/.test(value) && !/^[+-]?[\d\s().-]+$/.test(value);
+  return `"${(risky ? `'${value}` : value).replace(/"/g, '""')}"`;
+};
+
+admin.get("/export/leads", async (c) => {
+  const leads = await c.get("store").listLeads(5000);
+  const head = ["Received", "Name", "Phone", "Service", "Interest", "Source page", "Status"];
+  const rows = leads.map((l) => [l.createdAt.toISOString(), l.name, l.phone, l.service, l.interest, l.source, l.status].map(csvCell).join(","));
+  return new Response(`\uFEFF${[head.map(csvCell).join(","), ...rows].join("\r\n")}\r\n`, {
+    headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="quote-requests.csv"', "cache-control": "no-store" },
+  });
 });

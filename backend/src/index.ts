@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import { makeQuoteSchema } from "../../shared/quote-schema.mjs";
 import services from "../../content/services.json";
 import { admin } from "./admin";
+import { runBackup } from "./backup";
 import type { Env } from "./env";
 import { allowedOrigin, hashIp, safeEqual, verifyTurnstile } from "./spam";
 import { createStore, type Store } from "./store";
@@ -126,11 +127,18 @@ export default {
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     const store = createStore(env);
     ctx.waitUntil(
-      store
-        .ping()
-        .then(() => console.log("keep-alive ok"))
-        .catch((error) => console.error("keep-alive failed", error instanceof Error ? error.message : error))
-        .finally(() => store.close()),
+      (async () => {
+        try {
+          await store.ping();
+          console.log("keep-alive ok");
+          const status = await runBackup(env, store, "nightly job");
+          console.log(`backup ${status.result}: ${status.detail}`);
+        } catch (error) {
+          console.error("nightly job failed", error instanceof Error ? error.message : error);
+        } finally {
+          await store.close();
+        }
+      })(),
     );
   },
 };

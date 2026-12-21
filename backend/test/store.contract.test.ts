@@ -60,6 +60,19 @@ describe.each(makers)("Store contract: %s", (_name, make) => {
     expect(revs[0].updatedBy).toBe("ann");
   });
 
+  it("exports content and recent revisions, without internal records", async () => {
+    const a = await store.putContent("export-me", { v: 1 }, "ed", null);
+    const b = await store.putContent("export-me", { v: 2 }, "ed", a.updatedAt);
+    await store.putContent("export-me", { v: 3 }, "ed", b.updatedAt);
+    await store.putContent("_internal", { x: 1 }, "ed", null);
+    const { content, revisions } = await store.exportAll(1);
+    expect(content.find((d) => d.name === "export-me")?.data).toEqual({ v: 3 });
+    expect(content.some((d) => d.name.startsWith("_"))).toBe(false);
+    const mine = revisions.filter((r) => r.name === "export-me");
+    expect(mine).toHaveLength(1);
+    expect(mine[0].data).toEqual({ v: 2 });
+  });
+
   it("returns spike timings", async () => {
     const t = await store.spike();
     expect(Object.keys(t)).toContain("pingMs");
