@@ -48,7 +48,7 @@
     "eslint-config-next": "16.5.3",
     "mongodb": "^7.10.1",
     "playwright": "^1.66.1",
-    "typescript": "^5"
+    "typescript": "^7"
   },
   "engines": {
     "node": ">=20.9"
