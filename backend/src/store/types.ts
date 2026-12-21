@@ -9,6 +9,8 @@ export type Lead = {
   /** Salted hash of the visitor IP. The raw IP is never stored. */
   ipHash: string;
   status: "new" | "contacted" | "closed";
+  /** Free-text note an editor keeps about the request ("called Tuesday, wants a quote by Friday"). */
+  note?: string;
   createdAt: Date;
 };
 
@@ -30,6 +32,8 @@ export interface Store {
   listLeads(limit: number): Promise<Lead[]>;
   /** Returns false when no lead has that id. */
   updateLeadStatus(id: string, status: Lead["status"]): Promise<boolean>;
+  /** Returns false when no lead has that id. */
+  updateLeadNote(id: string, note: string): Promise<boolean>;
   countRecentLeads(ipHash: string, since: Date): Promise<number>;
   hasRecentLead(phone: string, since: Date): Promise<boolean>;
   getContent(name: string): Promise<ContentDoc | null>;

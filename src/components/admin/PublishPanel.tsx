@@ -1,73 +1,75 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Rocket } from "lucide-react";
-import { toast } from "sonner";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { CheckCircle2, ExternalLink, Loader2, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { withBase } from "@/lib/asset";
 import { PageHeader } from "./PageHeader";
-import { api, ApiError } from "@/lib/admin-api";
+import { PublishDialog } from "./PublishDialog";
+import { SECTIONS } from "./nav";
+import { dateTime, timeAgo } from "./format";
+import type { Dashboard } from "./useDashboard";
 
-export function PublishPanel() {
-  const [last, setLast] = useState<{ at: string; by: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+/** The site rebuilds for a few minutes after Publish; we cannot see the build, so we say so honestly. */
+const BUILD_WINDOW_MS = 4 * 60 * 1000;
 
+export function PublishPanel({ data }: { data: Dashboard }) {
+  const { lastPublish, pending } = data;
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    api.lastPublish().then(setLast).catch(() => {});
+    const timer = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(timer);
   }, []);
-
-  async function publish() {
-    setBusy(true);
-    setNotice(null);
-    try {
-      const result = await api.publish();
-      setLast({ at: result.startedAt, by: "you" });
-      toast.success("Publishing started. The website updates in a minute or two.");
-    } catch (error) {
-      if (error instanceof ApiError && error.code === "cooldown") {
-        setNotice(`A publish just started. You can publish again in ${Math.ceil((error.retryAfterSeconds ?? 300) / 60)} minute(s).`);
-      } else if (error instanceof ApiError && error.code === "publish_not_configured") {
-        setNotice("Publishing is not set up yet. The site owner needs to add the deploy hook (see docs/deploy.md).");
-      } else if (error instanceof ApiError && error.code === "build_not_started") {
-        setNotice("The build could not be started. Nothing changed, so you can try again. If it keeps failing, tell the site owner.");
-      } else {
-        toast.error(error instanceof Error ? error.message : "Publish failed.");
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
+  const updating = !!lastPublish && now - new Date(lastPublish.at).getTime() < BUILD_WINDOW_MS;
+  const titles = pending.map((name) => SECTIONS.find((s) => s.name === name)?.title ?? name);
 
   return (
     <div>
-    <PageHeader title="Publish" description="Put your saved changes on the public website." />
-    <Card className="max-w-xl">
-      <CardHeader>
-        <CardTitle className="text-base">Publish to the website</CardTitle>
-        <CardDescription>
-          Saving only stores your changes. Publish rebuilds the public site from everything you saved. Content is checked again during the build, so a
-          bad edit cannot break the live site.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-3">
-        <p className="text-sm text-muted-foreground">
-          {last ? `Last published ${new Date(last.at).toLocaleString()} by ${last.by}.` : "Not published from this dashboard yet."}
-        </p>
-        {notice && (
-          <Alert>
-            <AlertTitle>Not published</AlertTitle>
-            <AlertDescription>{notice}</AlertDescription>
-          </Alert>
-        )}
-      </CardContent>
-      <CardFooter>
-        <Button onClick={publish} disabled={busy}>
-          {busy ? <Loader2 className="animate-spin" /> : <Rocket />} Publish
-        </Button>
-      </CardFooter>
-    </Card>
+      <PageHeader title="Publish" description="Saving stores your changes. Publishing puts them on the public website." />
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            {updating ? <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" /> : <CheckCircle2 className="size-4 text-muted-foreground" aria-hidden="true" />}
+            {lastPublish === undefined ? "Checking the website" : updating ? "The website is updating" : lastPublish ? "The website is up to date with your last publish" : "Nothing published from here yet"}
+          </CardTitle>
+          <CardDescription aria-live="polite">
+            {lastPublish === undefined
+              ? ""
+              : lastPublish
+                ? updating
+                  ? `Started ${timeAgo(lastPublish.at, now)}. It usually takes 2 to 4 minutes, then refresh the website to see it.`
+                  : `Last published ${timeAgo(lastPublish.at, now)} (${dateTime(lastPublish.at)}) by ${lastPublish.by}.`
+                : "Press Publish once you are happy with your saved changes."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-2 text-sm">
+          {data.content === null ? null : titles.length > 0 ? (
+            <>
+              <p className="font-medium">Saved changes waiting to go live</p>
+              <ul className="list-disc pl-5 text-muted-foreground">
+                {titles.map((title) => (
+                  <li key={title}>{title}</li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="text-muted-foreground">No saved text changes are waiting.</p>
+          )}
+        </CardContent>
+        <CardFooter className="flex flex-wrap gap-2">
+          <PublishDialog data={data}>
+            <Button>
+              <Rocket /> Publish
+            </Button>
+          </PublishDialog>
+          <Button variant="outline" asChild>
+            <a href={withBase("/")} target="_blank" rel="noreferrer">
+              <ExternalLink /> View website
+            </a>
+          </Button>
+        </CardFooter>
+      </Card>
     </div>
   );
 }

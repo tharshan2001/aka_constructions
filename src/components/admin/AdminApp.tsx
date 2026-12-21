@@ -1,21 +1,27 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ExternalLink, Rocket } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { api, ApiError } from "@/lib/admin-api";
+import { withBase } from "@/lib/asset";
 import { AppSidebar } from "./AppSidebar";
 import { ContentEditor } from "./ContentEditor";
 import { LeadsPanel } from "./LeadsPanel";
 import { MediaLibrary } from "./MediaLibrary";
 import { PageHeader } from "./PageHeader";
 import { Overview } from "./Overview";
+import { PublishDialog } from "./PublishDialog";
 import { PublishPanel } from "./PublishPanel";
+import { isDirty, setDirty } from "./dirty";
 import { SECTIONS, hrefFor, parseHash, type View } from "./nav";
 import { useDashboard } from "./useDashboard";
 
@@ -34,6 +40,7 @@ export function AdminApp() {
   const hash = useHash();
   const view = useMemo(() => parseHash(hash), [hash]);
   const data = useDashboard(email !== null);
+  const firstView = useRef(true);
 
   useEffect(() => {
     api
@@ -50,11 +57,23 @@ export function AdminApp() {
       );
   }, []);
 
-  // Each page sets its own tab title; move focus to the page heading region for keyboard and screen reader users.
+  // Each page sets its own tab title. After a page change, focus moves to the page heading (once it exists) so keyboard and screen reader users start at the top.
   useEffect(() => {
     document.title = `${titleFor(view)} · Site dashboard`;
-    document.getElementById("page")?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
+    if (firstView.current) {
+      firstView.current = false;
+      return;
+    }
+    let tries = 0;
+    const timer = setInterval(() => {
+      const heading = document.getElementById("page-title");
+      if (heading) {
+        heading.focus({ preventScroll: true });
+        clearInterval(timer);
+      } else if (++tries > 30) clearInterval(timer);
+    }, 100);
+    return () => clearInterval(timer);
   }, [view]);
 
   if (problem) {
@@ -68,44 +87,114 @@ export function AdminApp() {
       </main>
     );
   }
-  if (!email) {
-    return (
-      <main className="mx-auto grid max-w-5xl gap-4 px-4 py-16" aria-busy="true">
-        <Skeleton className="h-8 w-56" />
-        <Skeleton className="h-96 w-full" />
-      </main>
-    );
-  }
 
+  const signedIn = email !== null;
   const newLeads = data.leads?.filter((l) => l.status === "new").length ?? 0;
-  const edited = new Set(data.content?.filter((c) => c.source === "database").map((c) => c.name));
+  const wide = view.kind === "leads";
 
   return (
     <TooltipProvider delayDuration={200}>
       <SidebarProvider>
-        <AppSidebar view={view} email={email} newLeads={newLeads} editedSections={edited} />
+        <AppSidebar view={view} email={email ?? ""} newLeads={newLeads} pending={new Set(data.pending)} pendingCount={data.pending.length} />
         <SidebarInset className="min-w-0 bg-secondary/40">
           <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-            <SidebarTrigger className="-ml-1" />
+            <SidebarTrigger className="-ml-1 size-11 md:size-7" />
             <Separator orientation="vertical" className="mr-2 h-4" />
             <Crumbs view={view} />
+            <div className="ml-auto flex items-center gap-2">
+              <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
+                <a href={withBase("/")} target="_blank" rel="noreferrer">
+                  <ExternalLink /> View website
+                </a>
+              </Button>
+              {signedIn && (
+                <PublishDialog data={data}>
+                  <Button size="sm" className="min-h-10 sm:min-h-8">
+                    <Rocket /> Publish
+                    {data.pending.length > 0 && (
+                      <span className="ml-1 rounded-full bg-primary-foreground/25 px-1.5 text-xs" aria-label={`${data.pending.length} sections waiting`}>
+                        {data.pending.length}
+                      </span>
+                    )}
+                  </Button>
+                </PublishDialog>
+              )}
+            </div>
           </header>
-          <div id="page" tabIndex={-1} className="mx-auto w-full max-w-4xl p-4 outline-none sm:p-6 lg:p-8">
-            {view.kind === "overview" && <Overview data={data} email={email} />}
-            {view.kind === "leads" && <LeadsPanel />}
-            {view.kind === "media" && (
+          <div id="page" className={`mx-auto w-full p-4 pb-28 sm:p-6 sm:pb-28 lg:p-8 lg:pb-28 ${wide ? "max-w-5xl" : "max-w-4xl"}`}>
+            {!signedIn ? (
+              <div aria-busy="true" className="grid gap-4">
+                <Skeleton className="h-8 w-56" />
+                <Skeleton className="h-64 w-full" />
+              </div>
+            ) : (
               <>
-                <PageHeader title="Images" description="Photos you upload here can be used in any image field. New photos go live on the next Publish." />
-                <MediaLibrary />
+                {view.kind === "overview" && <Overview data={data} email={email} />}
+                {view.kind === "leads" && <LeadsPanel onChanged={data.reload} />}
+                {view.kind === "media" && (
+                  <>
+                    <PageHeader title="Images" description="Photos you upload here can be used in any image field. New photos go live on the next Publish." />
+                    <MediaLibrary />
+                  </>
+                )}
+                {view.kind === "publish" && <PublishPanel data={data} />}
+                {view.kind === "content" && <ContentEditor key={view.name} name={view.name} data={data} />}
               </>
             )}
-            {view.kind === "publish" && <PublishPanel />}
-            {view.kind === "content" && <ContentEditor key={view.name} name={view.name} />}
           </div>
         </SidebarInset>
+        <LeaveGuard />
         <Toaster richColors position="bottom-right" />
       </SidebarProvider>
     </TooltipProvider>
+  );
+}
+
+/** Asks before a sidebar or breadcrumb link throws away unsaved edits. */
+function LeaveGuard() {
+  const [target, setTarget] = useState<string | null>(null);
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      if (!isDirty() || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      const link = (event.target as Element | null)?.closest?.("a[href^='#/']");
+      const href = link?.getAttribute("href");
+      if (!href || href === window.location.hash) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setTarget(href);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, []);
+
+  return (
+    <Dialog open={target !== null} onOpenChange={(open) => !open && setTarget(null)}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Leave without saving?</DialogTitle>
+          <DialogDescription>You have changes on this page that are not saved. If you leave now, they are lost.</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setTarget(null)}>
+            Stay and keep editing
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              const next = target;
+              setTarget(null);
+              setDirty(false);
+              if (isMobile) setOpenMobile(false);
+              if (next) window.location.hash = next;
+            }}
+          >
+            Leave and lose changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -127,12 +216,6 @@ function Crumbs({ view }: { view: View }) {
         {view.kind !== "overview" && (
           <>
             <BreadcrumbSeparator className="hidden sm:block" />
-            {view.kind === "content" && (
-              <>
-                <BreadcrumbItem className="hidden sm:block">Website content</BreadcrumbItem>
-                <BreadcrumbSeparator className="hidden sm:block" />
-              </>
-            )}
             <BreadcrumbItem>
               <BreadcrumbPage>{titleFor(view)}</BreadcrumbPage>
             </BreadcrumbItem>

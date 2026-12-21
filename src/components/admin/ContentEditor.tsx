@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { History, Loader2, Save } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ExternalLink, History, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -10,19 +10,45 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "./PageHeader";
+import { PublishDialog } from "./PublishDialog";
 import { SchemaForm, humanize } from "./SchemaForm";
+import { setDirty } from "./dirty";
+import { dateTime, nameFromEmail, timeAgo } from "./format";
 import { SECTIONS } from "./nav";
+import type { Dashboard } from "./useDashboard";
 import { api, ApiError, type ContentDoc, type Revision } from "@/lib/admin-api";
+import { withBase } from "@/lib/asset";
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "never");
+const when = (iso: string | null) => (iso ? dateTime(iso) : "never");
 
-export function ContentEditor({ name }: { name: string }) {
+/** The schema checker speaks in developer terms; editors get plain sentences. */
+export function friendly(message: string): string {
+  const atLeast = /(?:>=|at least)\s*(\d+)/.exec(message);
+  const atMost = /(?:<=|at most)\s*(\d+)/.exec(message);
+  if (/too small/i.test(message)) {
+    if (/string/i.test(message)) return atLeast && atLeast[1] !== "1" ? `Write at least ${atLeast[1]} characters.` : "This cannot be empty.";
+    return atLeast ? `Enter ${atLeast[1]} or more.` : "This number is too small.";
+  }
+  if (/too big/i.test(message)) {
+    if (/string/i.test(message)) return atMost ? `Keep this to ${atMost[1]} characters or fewer.` : "This is too long.";
+    return atMost ? `Enter ${atMost[1]} or less.` : "This number is too big.";
+  }
+  if (/invalid url/i.test(message)) return "Enter a full web address, starting with https://";
+  if (/invalid email/i.test(message)) return "Enter a valid email address.";
+  if (/expected number/i.test(message)) return "Enter a number.";
+  if (/expected string/i.test(message)) return "This needs some text.";
+  return message;
+}
+
+export function ContentEditor({ name, data }: { name: string; data: Dashboard }) {
   const [doc, setDoc] = useState<ContentDoc | null>(null);
   const [draft, setDraft] = useState<unknown>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [failedSaves, setFailedSaves] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
+  const summary = useRef<HTMLDivElement>(null);
 
   const [attempt, setAttempt] = useState(0);
 
@@ -51,29 +77,43 @@ export function ContentEditor({ name }: { name: string }) {
   };
 
   const dirty = doc !== null && JSON.stringify(draft) !== JSON.stringify(doc.data);
+  const errorCount = Object.keys(errors).length;
 
-  // Warn before closing the tab with unsaved edits.
+  // Warn before closing the tab, and before a sidebar link is followed, while edits are unsaved.
   useEffect(() => {
+    setDirty(dirty);
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      setDirty(false);
+    };
   }, [dirty]);
 
+  // A failed save brings the problem list into view; with a long form it would otherwise sit far above the Save button.
+  useEffect(() => {
+    if (failedSaves === 0) return;
+    summary.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    summary.current?.focus({ preventScroll: true });
+  }, [failedSaves]);
+
   async function save() {
-    if (!doc) return;
+    if (!doc || saving || !dirty) return;
     setSaving(true);
     setErrors({});
     try {
       const result = await api.saveContent(name, draft, doc.updatedAt);
-      setDoc({ ...doc, data: draft, source: "database", updatedAt: result.updatedAt });
-      toast.success(`${humanize(name)} saved. Press Publish to put it on the website.`);
+      setDoc({ ...doc, data: draft, source: "database", updatedAt: result.updatedAt, updatedBy: doc.updatedBy });
+      data.reload();
+      toast.success(`${humanize(name)} saved. Publish when you want it on the website.`);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setConflict(true);
       } else if (error instanceof ApiError && error.errors.length) {
-        setErrors(Object.fromEntries(error.errors.map((e) => [e.path, e.message])));
-        toast.error(`${error.errors.length} field(s) need attention.`);
+        setErrors(Object.fromEntries(error.errors.map((e) => [e.path, friendly(e.message)])));
+        setFailedSaves((n) => n + 1);
+        toast.error(`${error.errors.length} ${error.errors.length === 1 ? "field needs" : "fields need"} attention.`);
       } else {
         toast.error(error instanceof Error ? error.message : "Save failed.");
       }
@@ -81,6 +121,22 @@ export function ContentEditor({ name }: { name: string }) {
       setSaving(false);
     }
   }
+
+  // Ctrl/Cmd+S saves, like every other editor.
+  const saveRef = useRef(save);
+  useEffect(() => {
+    saveRef.current = save;
+  });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        void saveRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   if (loadError) {
     return (
@@ -97,18 +153,23 @@ export function ContentEditor({ name }: { name: string }) {
   }
   if (!doc) return <Skeleton className="h-96 w-full" aria-label="Loading" />;
 
-  const errorCount = Object.keys(errors).length;
   const section = SECTIONS.find((x) => x.name === name);
+  const waiting = !dirty && data.pending.includes(name as never);
+  // A page that is just one list needs no outer frame: the entries are the cards.
+  const flat = Object.values(doc.schema.properties ?? {}).every((p) => p.type === "array");
+  const form = <SchemaForm schema={doc.schema} value={draft} onChange={setDraft} path="" label={humanize(name)} errors={errors} />;
 
   return (
     <div>
       <PageHeader title={section?.title ?? humanize(name)} description={section?.description}>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Badge variant={doc.source === "database" ? "default" : "secondary"}>{doc.source === "database" ? "Edited" : "Original"}</Badge>
-          <span>
-            Saved {when(doc.updatedAt)}
-            {doc.updatedBy ? ` by ${doc.updatedBy}` : ""}
-          </span>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <Badge variant={doc.source === "database" ? "default" : "secondary"}>{doc.source === "database" ? "Edited" : "Not edited yet"}</Badge>
+          <span>{doc.updatedAt ? `Last saved ${timeAgo(doc.updatedAt)}${doc.updatedBy ? ` by ${nameFromEmail(doc.updatedBy)}` : ""}` : "Showing the original text"}</span>
+          <Button variant="ghost" size="sm" asChild>
+            <a href={withBase("/")} target="_blank" rel="noreferrer">
+              <ExternalLink /> See the website
+            </a>
+          </Button>
         </div>
       </PageHeader>
 
@@ -125,8 +186,10 @@ export function ContentEditor({ name }: { name: string }) {
           </Alert>
         )}
         {errorCount > 0 && (
-          <Alert variant="destructive">
-            <AlertTitle>Fix {errorCount} field(s) before saving</AlertTitle>
+          <Alert variant="destructive" ref={summary} tabIndex={-1}>
+            <AlertTitle>
+              Fix {errorCount} {errorCount === 1 ? "field" : "fields"} before saving
+            </AlertTitle>
             <AlertDescription>
               <ul className="list-disc pl-5">
                 {Object.entries(errors).slice(0, 6).map(([path, message]) => (
@@ -139,28 +202,51 @@ export function ContentEditor({ name }: { name: string }) {
           </Alert>
         )}
 
-        <Card>
-          <CardContent className="pt-6">
-            <SchemaForm schema={doc.schema} value={draft} onChange={setDraft} path="" label={humanize(name)} errors={errors} />
-          </CardContent>
-        </Card>
+        {flat ? (
+          form
+        ) : (
+          <Card>
+            <CardContent className="pt-6">{form}</CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Stays in view while scrolling a long form. */}
       <div className="sticky bottom-4 z-10 mt-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background/95 px-4 py-3 shadow-lg backdrop-blur">
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            {saving ? "Saving..." : dirty ? "You have unsaved changes." : "All changes saved."}
+        <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/95 px-3 py-2 shadow-lg backdrop-blur sm:px-4 sm:py-3">
+          <p className="min-w-0 text-sm text-muted-foreground" aria-live="polite">
+            {saving ? (
+              "Saving…"
+            ) : errorCount > 0 ? (
+              <span className="text-destructive">
+                {errorCount} {errorCount === 1 ? "problem" : "problems"} to fix
+              </span>
+            ) : dirty ? (
+              <>
+                Unsaved changes<span className="hidden sm:inline">. Save or discard them to use History.</span>
+              </>
+            ) : waiting ? (
+              "Saved. Not on the website yet."
+            ) : (
+              "All changes saved."
+            )}
           </p>
-          <div className="flex gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {dirty && (
-              <Button variant="ghost" onClick={() => { setDraft(doc.data); setErrors({}); }} disabled={saving}>
+              <Button variant="ghost" className="min-h-11 sm:min-h-9" onClick={() => { setDraft(doc.data); setErrors({}); }} disabled={saving}>
                 Discard
               </Button>
             )}
-            <History_ name={name} current={doc.updatedAt} onRestored={load} disabled={dirty} />
-            <Button onClick={save} disabled={!dirty || saving}>
-              {saving ? <Loader2 className="animate-spin" /> : <Save />} {saving ? "Saving" : "Save changes"}
+            <History_ name={name} current={doc.updatedAt} onRestored={() => { data.reload(); load(); }} disabled={dirty} />
+            {waiting && (
+              <PublishDialog data={data}>
+                <Button variant="outline" className="min-h-11 sm:min-h-9">
+                  Publish
+                </Button>
+              </PublishDialog>
+            )}
+            <Button className="min-h-11 sm:min-h-9" onClick={save} disabled={!dirty || saving}>
+              {saving ? <Loader2 className="animate-spin" /> : <Save />} {saving ? "Saving" : "Save"}
             </Button>
           </div>
         </div>
@@ -202,8 +288,8 @@ function History_({ name, current, onRestored, disabled }: { name: string; curre
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline" disabled={disabled} title={disabled ? "Save or discard your edits first" : undefined}>
-          <History /> History
+        <Button variant="outline" className="min-h-11 sm:min-h-9" disabled={disabled} aria-label="History of saved versions">
+          <History /> <span className="hidden sm:inline">History</span>
         </Button>
       </DialogTrigger>
       <DialogContent>

@@ -58,6 +58,11 @@ export class MongoStore implements Store {
     const result = await (await this.leads()).updateOne({ _id: new ObjectId(id) } as never, { $set: { status } });
     return result.matchedCount > 0;
   }
+  async updateLeadNote(id: string, note: string) {
+    if (!ObjectId.isValid(id)) return false;
+    const result = await (await this.leads()).updateOne({ _id: new ObjectId(id) } as never, { $set: { note } });
+    return result.matchedCount > 0;
+  }
   async countRecentLeads(ipHash: string, since: Date) {
     return (await this.leads()).countDocuments({ ipHash, createdAt: { $gte: since } });
   }

@@ -16,7 +16,7 @@ export type JsonSchema = {
 export type ContentList = { name: string; source: "database" | "seed"; updatedAt: string | null; updatedBy: string | null }[];
 export type ContentDoc = { name: string; source: "database" | "seed"; data: unknown; schema: JsonSchema; updatedAt: string | null; updatedBy: string | null };
 export type Revision = { updatedAt: string; updatedBy: string };
-export type Lead = { id: string; name: string; phone: string; service: string; interest: string; source: string; status: "new" | "contacted" | "closed"; createdAt: string };
+export type Lead = { id: string; name: string; phone: string; service: string; interest: string; source: string; status: "new" | "contacted" | "closed"; note?: string; createdAt: string };
 
 export type MediaItem = { name: string; size: number; url: string };
 export type Uploaded = { url: string; name: string; size: number; existed: boolean };
@@ -58,6 +58,7 @@ export const api = {
     request<{ updatedAt: string }>(`/content/${name}/restore`, send("POST", { revisionUpdatedAt, expectedUpdatedAt })),
   leads: () => request<{ items: Lead[] }>("/leads").then((r) => r.items),
   setLeadStatus: (id: string, status: Lead["status"]) => request<{ ok: true }>(`/leads/${id}`, send("PATCH", { status })),
+  setLeadNote: (id: string, note: string) => request<{ ok: true }>(`/leads/${id}`, send("PATCH", { note })),
   lastPublish: () => request<{ last: { at: string; by: string } | null }>("/publish").then((r) => r.last),
   media: () => request<{ items: MediaItem[] }>("/media").then((r) => r.items),
   uploadMedia: (blob: Blob, name: string) => {

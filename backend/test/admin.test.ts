@@ -140,6 +140,21 @@ describe("admin leads", () => {
     expect((await call("/leads/1", { method: "PATCH", body: JSON.stringify({ status: "won" }) })).status).toBe(400);
     expect((await call("/leads/99", { method: "PATCH", body: JSON.stringify({ status: "closed" }) })).status).toBe(404);
   });
+  it("saves a trimmed note, with or without a status change", async () => {
+    await getMemoryStore().addLead(lead);
+    expect((await call("/leads/1", { method: "PATCH", body: JSON.stringify({ note: "  called Tuesday  " }) })).status).toBe(200);
+    expect(getMemoryStore().leads[0].note).toBe("called Tuesday");
+    expect(getMemoryStore().leads[0].status).toBe("new");
+    expect((await call("/leads/1", { method: "PATCH", body: JSON.stringify({ status: "closed", note: "won" }) })).status).toBe(200);
+    expect(getMemoryStore().leads[0]).toMatchObject({ status: "closed", note: "won" });
+  });
+  it("rejects an empty patch, a non-text note and an overlong note", async () => {
+    await getMemoryStore().addLead(lead);
+    for (const body of [{}, { note: 5 }, { note: "x".repeat(501) }]) {
+      expect((await call("/leads/1", { method: "PATCH", body: JSON.stringify(body) })).status).toBe(400);
+    }
+    expect((await call("/leads/99", { method: "PATCH", body: JSON.stringify({ note: "hi" }) })).status).toBe(404);
+  });
 });
 
 describe("publish", () => {

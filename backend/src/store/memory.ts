@@ -20,6 +20,12 @@ export class MemoryStore implements Store {
     lead.status = status;
     return true;
   }
+  async updateLeadNote(id: string, note: string) {
+    const lead = this.leads.find((l) => l.id === id);
+    if (!lead) return false;
+    lead.note = note;
+    return true;
+  }
   async countRecentLeads(ipHash: string, since: Date) {
     return this.leads.filter((l) => l.ipHash === ipHash && l.createdAt >= since).length;
   }

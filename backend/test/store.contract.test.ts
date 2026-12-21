@@ -36,6 +36,15 @@ describe.each(makers)("Store contract: %s", (_name, make) => {
     expect(list.map((l) => l.name).slice(0, 2)).toEqual(["new", "old"]);
   });
 
+  it("saves a note on a lead and reports unknown ids", async () => {
+    await store.addLead(lead({ name: "noted" }));
+    const [saved] = await store.listLeads(10);
+    expect(await store.updateLeadNote(saved.id!, "call back Friday")).toBe(true);
+    expect((await store.listLeads(10))[0].note).toBe("call back Friday");
+    expect(await store.updateLeadNote("000000000000000000000000", "x")).toBe(false);
+    expect(await store.updateLeadNote("not-an-id", "x")).toBe(false);
+  });
+
   it("counts recent leads per IP hash and detects duplicate phones", async () => {
     await store.addLead(lead({ ipHash: "ipX", phone: "0711111111" }));
     expect(await store.countRecentLeads("ipX", new Date(Date.now() - 60_000))).toBe(1);

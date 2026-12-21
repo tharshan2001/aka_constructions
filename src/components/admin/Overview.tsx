@@ -1,40 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, ArrowRight, DatabaseBackup, Inbox, Loader2, PencilLine, Rocket } from "lucide-react";
+import { AlertTriangle, ArrowRight, DatabaseBackup, Inbox, Loader2, Rocket } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/admin-api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CallButton, byUrgency } from "./LeadsPanel";
+import { PageHeader } from "./PageHeader";
+import { PublishDialog } from "./PublishDialog";
 import { SECTIONS, hrefFor } from "./nav";
+import { STATUS_LABEL, dateTime, nameFromEmail, timeAgo } from "./format";
 import type { Dashboard } from "./useDashboard";
-
-function Stat({ icon: Icon, label, value, hint, loading }: { icon: typeof Inbox; label: string; value: string; hint: string; loading: boolean }) {
-  return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-        <CardDescription>{label}</CardDescription>
-        <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
-      </CardHeader>
-      <CardContent>
-        {loading ? <Skeleton className="h-8 w-20" /> : <p className="text-2xl font-bold tracking-tight">{value}</p>}
-        <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
-      </CardContent>
-    </Card>
-  );
-}
 
 const DAY = 24 * 60 * 60 * 1000;
 
-function BackupCard({ data }: { data: Dashboard }) {
+function BackupLine({ data }: { data: Dashboard }) {
   const { backup, setBackup } = data;
   const [busy, setBusy] = useState(false);
   const [now] = useState(() => Date.now());
   const age = backup ? now - new Date(backup.at).getTime() : Infinity;
-  // A backup that quietly stopped running is the usual way backups fail, so make staleness loud.
-  const problem = backup === undefined ? null : !backup ? "No backup has run yet." : backup.result === "failed" ? `The last backup failed: ${backup.detail}` : backup.result === "not_configured" ? "Backup storage is not set up yet." : age > 2 * DAY ? "The last backup is more than 2 days old." : null;
+  // A backup that quietly stopped running is the usual way backups fail, so a real failure is loud. "Never run yet" is just news.
+  const problem = !backup ? null : backup.result === "failed" ? `The last backup failed: ${backup.detail}` : backup.result === "not_configured" ? "Backup storage is not set up yet. Ask your web developer." : age > 2 * DAY ? "The last backup is more than 2 days old. Ask your web developer to check it." : null;
 
   async function runNow() {
     setBusy(true);
@@ -50,112 +39,125 @@ function BackupCard({ data }: { data: Dashboard }) {
   }
 
   return (
-    <Card className={problem ? "border-destructive/50" : undefined}>
-      <CardHeader className="flex-row items-start justify-between gap-2 space-y-0">
-        <div className="grid gap-1.5">
-          <CardTitle className="flex items-center gap-2 text-base">
-            {problem ? <AlertTriangle className="size-4 text-destructive" aria-hidden="true" /> : <DatabaseBackup className="size-4 text-muted-foreground" aria-hidden="true" />}
-            Content backup
-          </CardTitle>
-          <CardDescription>A copy of your saved content is stored in the project history every night.</CardDescription>
-        </div>
-        <Button variant="outline" size="sm" onClick={runNow} disabled={busy}>
-          {busy ? <Loader2 className="animate-spin" /> : null} Back up now
-        </Button>
-      </CardHeader>
-      <CardContent className="text-sm">
-        {backup === undefined ? <Skeleton className="h-5 w-48" /> : problem ? <p role="alert" className="text-destructive">{problem}</p> : <p className="text-muted-foreground">Last backup {new Date(backup!.at).toLocaleString()}. {backup!.detail}</p>}
-      </CardContent>
-    </Card>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm">
+      <p className={`flex items-center gap-2 ${problem ? "text-destructive" : "text-muted-foreground"}`} role={problem ? "alert" : undefined}>
+        {problem ? <AlertTriangle className="size-4 shrink-0" aria-hidden="true" /> : <DatabaseBackup className="size-4 shrink-0" aria-hidden="true" />}
+        {backup === undefined ? "Checking backup…" : problem ?? (backup ? `Content backed up ${timeAgo(backup.at)} (${dateTime(backup.at)}).` : "Content backup has not run yet. It runs every night.")}
+      </p>
+      <Button variant="outline" size="sm" onClick={runNow} disabled={busy}>
+        {busy ? <Loader2 className="animate-spin" /> : null} Back up now
+      </Button>
+    </div>
   );
 }
 
 export function Overview({ data, email }: { data: Dashboard; email: string }) {
-  const { leads, content, lastPublish } = data;
+  const { leads, content, pending } = data;
   const fresh = leads?.filter((l) => l.status === "new").length ?? 0;
-  const edited = content?.filter((c) => c.source === "database").length ?? 0;
-  const recent = leads?.slice(0, 5) ?? [];
+  const recent = [...(leads ?? [])].sort(byUrgency).slice(0, 5);
+  const titles = pending.map((name) => SECTIONS.find((s) => s.name === name)?.title ?? name);
 
   return (
     <div className="grid gap-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight">Welcome back</h2>
-        <p className="text-sm text-muted-foreground">Signed in as {email}. Here is where things stand.</p>
-      </div>
+      <PageHeader title={`Welcome back, ${nameFromEmail(email).split(" ")[0]}`} description="What needs you today." />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <Stat icon={Inbox} label="New quote requests" value={String(fresh)} hint={leads ? `${leads.length} in total` : "Loading"} loading={!leads} />
-        <Stat icon={PencilLine} label="Sections edited" value={content ? `${edited} of ${SECTIONS.length}` : ""} hint="Sections you have changed from the original" loading={!content} />
-        <Stat
-          icon={Rocket}
-          label="Last published"
-          value={lastPublish === undefined ? "" : lastPublish ? new Date(lastPublish.at).toLocaleDateString() : "Never"}
-          hint={lastPublish ? `By ${lastPublish.by}` : "Press Publish to update the website"}
-          loading={lastPublish === undefined}
-        />
-      </div>
-
-      <BackupCard data={data} />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="flex-row items-start justify-between gap-2 space-y-0">
-            <div className="grid gap-1.5">
-              <CardTitle className="text-base">Recent quote requests</CardTitle>
-              <CardDescription>The latest people who asked for a quote.</CardDescription>
+      <Card>
+        <CardContent className="grid divide-y p-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+            <div className="flex min-w-0 items-center gap-3">
+              <Inbox className="size-5 shrink-0 text-primary" aria-hidden="true" />
+              <div className="text-sm">
+                {!leads ? <Skeleton className="h-5 w-48" /> : fresh > 0 ? <><strong className="font-semibold">{fresh} new quote request{fresh === 1 ? "" : "s"}</strong> waiting for a call.</> : "No new quote requests. You are all caught up."}
+              </div>
             </div>
-            <Button variant="ghost" size="sm" asChild>
+            <Button variant={fresh > 0 ? "default" : "outline"} size="sm" asChild>
               <a href={hrefFor({ kind: "leads" })}>
-                View all <ArrowRight />
+                Open requests <ArrowRight />
               </a>
             </Button>
-          </CardHeader>
-          <CardContent>
-            {!leads ? (
-              <Skeleton className="h-32 w-full" />
-            ) : recent.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">No requests yet. They appear here when someone fills in the quote form.</p>
-            ) : (
-              <ul className="divide-y">
-                {recent.map((lead) => (
-                  <li key={lead.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">{lead.name}</span>
-                      <span className="block truncate text-muted-foreground">
-                        {lead.service} · {new Date(lead.createdAt).toLocaleDateString()}
-                      </span>
-                    </span>
-                    <Badge variant={lead.status === "new" ? "default" : "secondary"} className="capitalize">
-                      {lead.status}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+            <div className="flex min-w-0 items-center gap-3">
+              <Rocket className="size-5 shrink-0 text-primary" aria-hidden="true" />
+              <div className="text-sm">
+                {!content ? <Skeleton className="h-5 w-48" /> : titles.length > 0 ? <><strong className="font-semibold">Unpublished changes:</strong> {titles.join(", ")}.</> : "The website has all your saved changes."}
+              </div>
+            </div>
+            <PublishDialog data={data}>
+              <Button variant={titles.length > 0 ? "default" : "outline"} size="sm">
+                Publish
+              </Button>
+            </PublishDialog>
+          </div>
+        </CardContent>
+      </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Edit the website</CardTitle>
-            <CardDescription>Pick a section. Changes go live when you press Publish.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-1">
-            {SECTIONS.map(({ name, title, description, icon: Icon }) => (
-              <a key={name} href={hrefFor({ kind: "content", name })} className="group flex min-w-0 items-center gap-3 rounded-md p-2 hover:bg-accent">
-                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary">
-                  <Icon className="size-4" aria-hidden="true" />
+      <Card>
+        <CardHeader className="flex-row items-start justify-between gap-2 space-y-0">
+          <div className="grid gap-1.5">
+            <CardTitle className="text-base">Newest quote requests</CardTitle>
+            <CardDescription>New ones first. Tap a number to call.</CardDescription>
+          </div>
+          <Button variant="ghost" size="sm" asChild>
+            <a href={hrefFor({ kind: "leads" })}>
+              View all <ArrowRight />
+            </a>
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {!leads ? (
+            <Skeleton className="h-32 w-full" />
+          ) : recent.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">No requests yet. They appear here when someone fills in the quote form.</p>
+          ) : (
+            <ul className="divide-y">
+              {recent.map((lead) => (
+                <li key={lead.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-2 font-medium">
+                      <span className="truncate">{lead.name}</span>
+                      {lead.status === "new" ? <Badge>{STATUS_LABEL.new}</Badge> : <span className="text-xs font-normal text-muted-foreground">{STATUS_LABEL[lead.status]}</span>}
+                    </span>
+                    <span className="block truncate text-muted-foreground">
+                      {lead.service} · <time dateTime={lead.createdAt} title={dateTime(lead.createdAt)}>{timeAgo(lead.createdAt)}</time>
+                    </span>
+                  </span>
+                  <CallButton lead={lead} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Edit the website</CardTitle>
+          <CardDescription>Pick a section. Changes go live when you publish.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-1 sm:grid-cols-2">
+          {SECTIONS.map(({ name, title, description, icon: Icon }) => (
+            <a
+              key={name}
+              href={hrefFor({ kind: "content", name })}
+              className="group flex min-h-11 min-w-0 items-center gap-3 rounded-md p-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary">
+                <Icon className="size-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2 text-sm font-medium">
+                  {title}
+                  {pending.includes(name) && <span className="rounded bg-accent px-1.5 text-xs font-medium text-primary">Unpublished</span>}
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{title}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{description}</span>
-                </span>
-                <ArrowRight className="size-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />
-              </a>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
+                <span className="block truncate text-xs text-muted-foreground">{description}</span>
+              </span>
+            </a>
+          ))}
+        </CardContent>
+      </Card>
+
+      <BackupLine data={data} />
     </div>
   );
 }

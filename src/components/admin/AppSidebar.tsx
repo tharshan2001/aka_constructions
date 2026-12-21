@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsUpDown, ExternalLink, ImageIcon, Inbox, LayoutDashboard, Rocket } from "lucide-react";
+import { ChevronsUpDown, ExternalLink, ImageIcon, Inbox, LayoutDashboard, LogOut, Rocket } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
@@ -19,13 +19,15 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { withBase } from "@/lib/asset";
+import { nameFromEmail } from "./format";
 import { SECTIONS, hrefFor, type View } from "./nav";
 
-type Props = { view: View; email: string; newLeads: number; editedSections: Set<string> };
+type Props = { view: View; email: string; newLeads: number; pending: Set<string>; pendingCount: number };
 
-export function AppSidebar({ view, email, newLeads, editedSections }: Props) {
+export function AppSidebar({ view, email, newLeads, pending, pendingCount }: Props) {
   const { isMobile, setOpenMobile } = useSidebar();
-  const initials = email.slice(0, 2).toUpperCase();
+  const initials = email.slice(0, 2).toUpperCase() || "…";
+  const displayName = email ? nameFromEmail(email) : "Signing in";
   // On a phone the sidebar is a drawer: close it after choosing a page.
   const choose = () => isMobile && setOpenMobile(false);
 
@@ -49,20 +51,21 @@ export function AppSidebar({ view, email, newLeads, editedSections }: Props) {
       </SidebarHeader>
 
       <SidebarContent>
+        <nav aria-label="Dashboard" className="contents">
         <SidebarGroup>
           <SidebarGroupLabel>Workspace</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={view.kind === "overview"} tooltip="Overview">
-                  <a href={hrefFor({ kind: "overview" })} onClick={choose}>
+                  <a href={hrefFor({ kind: "overview" })} onClick={choose} aria-current={view.kind === "overview" ? "page" : undefined}>
                     <LayoutDashboard /> <span>Overview</span>
                   </a>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={view.kind === "leads"} tooltip="Quote requests">
-                  <a href={hrefFor({ kind: "leads" })} onClick={choose}>
+                  <a href={hrefFor({ kind: "leads" })} onClick={choose} aria-current={view.kind === "leads" ? "page" : undefined}>
                     <Inbox /> <span>Quote requests</span>
                   </a>
                 </SidebarMenuButton>
@@ -70,10 +73,18 @@ export function AppSidebar({ view, email, newLeads, editedSections }: Props) {
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={view.kind === "media"} tooltip="Images">
-                  <a href={hrefFor({ kind: "media" })} onClick={choose}>
+                  <a href={hrefFor({ kind: "media" })} onClick={choose} aria-current={view.kind === "media" ? "page" : undefined}>
                     <ImageIcon /> <span>Images</span>
                   </a>
                 </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={view.kind === "publish"} tooltip="Publish">
+                  <a href={hrefFor({ kind: "publish" })} onClick={choose} aria-current={view.kind === "publish" ? "page" : undefined}>
+                    <Rocket /> <span>Publish</span>
+                  </a>
+                </SidebarMenuButton>
+                {pendingCount > 0 && <SidebarMenuBadge className="bg-sidebar-primary text-sidebar-primary-foreground">{pendingCount}</SidebarMenuBadge>}
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
@@ -86,31 +97,18 @@ export function AppSidebar({ view, email, newLeads, editedSections }: Props) {
               {SECTIONS.map(({ name, title, icon: Icon }) => (
                 <SidebarMenuItem key={name}>
                   <SidebarMenuButton asChild isActive={view.kind === "content" && view.name === name} tooltip={title}>
-                    <a href={hrefFor({ kind: "content", name })} onClick={choose}>
+                    <a href={hrefFor({ kind: "content", name })} onClick={choose} aria-current={view.kind === "content" && view.name === name ? "page" : undefined}>
                       <Icon /> <span>{title}</span>
                     </a>
                   </SidebarMenuButton>
-                  {editedSections.has(name) && <SidebarMenuBadge aria-label="Has saved edits" className="text-sidebar-primary">•</SidebarMenuBadge>}
+                  {pending.has(name) && <SidebarMenuBadge className="text-xs font-medium text-sidebar-primary">Unpublished</SidebarMenuBadge>}
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <SidebarGroup>
-          <SidebarGroupLabel>Release</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={view.kind === "publish"} tooltip="Publish">
-                  <a href={hrefFor({ kind: "publish" })} onClick={choose}>
-                    <Rocket /> <span>Publish</span>
-                  </a>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        </nav>
       </SidebarContent>
 
       <SidebarFooter>
@@ -123,7 +121,7 @@ export function AppSidebar({ view, email, newLeads, editedSections }: Props) {
                     <AvatarFallback className="rounded-lg bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">{initials}</AvatarFallback>
                   </Avatar>
                   <span className="grid flex-1 text-left leading-tight">
-                    <span className="truncate text-sm font-medium">Editor</span>
+                    <span className="truncate text-sm font-medium">{displayName}</span>
                     <span className="truncate text-xs text-sidebar-foreground/70">{email}</span>
                   </span>
                   <ChevronsUpDown className="ml-auto size-4" />
@@ -138,6 +136,11 @@ export function AppSidebar({ view, email, newLeads, editedSections }: Props) {
                 <DropdownMenuItem asChild>
                   <a href={withBase("/")} target="_blank" rel="noreferrer">
                     <ExternalLink /> View website
+                  </a>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a href="/cdn-cgi/access/logout">
+                    <LogOut /> Sign out
                   </a>
                 </DropdownMenuItem>
               </DropdownMenuContent>

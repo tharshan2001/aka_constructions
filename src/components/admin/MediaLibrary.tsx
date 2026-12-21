@@ -33,6 +33,7 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
   const [problem, setProblem] = useState<"not_configured" | string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const input = useRef<HTMLInputElement>(null);
 
@@ -60,7 +61,8 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
     setBusy(true);
     let last: string | null = null;
     try {
-      for (const file of list) {
+      for (const [position, file] of list.entries()) {
+        if (list.length > 1) setProgress(`Uploading photo ${position + 1} of ${list.length}…`);
         const prepared = await prepareImage(file);
         const result = await api.uploadMedia(prepared.blob, prepared.name);
         localPreviews.set(result.url, URL.createObjectURL(prepared.blob));
@@ -81,6 +83,7 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
       );
     } finally {
       setBusy(false);
+      setProgress(null);
       if (input.current) input.current.value = "";
     }
   }
@@ -88,8 +91,8 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
   if (problem === "not_configured") {
     return (
       <Alert>
-        <AlertTitle>Image uploads are not set up yet</AlertTitle>
-        <AlertDescription>The site owner needs to add the image storage token (see docs/deploy.md). You can still paste an image address into any image field.</AlertDescription>
+        <AlertTitle>Photo uploads are switched off</AlertTitle>
+        <AlertDescription>Ask your web developer to turn them on. Until then, photos already on the website keep working.</AlertDescription>
       </Alert>
     );
   }
@@ -112,7 +115,7 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
         <Upload className="size-6 text-muted-foreground" aria-hidden="true" />
         <p className="text-sm">Drag photos here, or</p>
         <Button type="button" variant="outline" disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? <Loader2 className="animate-spin" /> : <Upload />} {busy ? "Uploading" : "Choose photos"}
+          {busy ? <Loader2 className="animate-spin" /> : <Upload />} {busy ? (progress ?? "Uploading…") : "Choose photos"}
         </Button>
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple={!onSelect} hidden aria-label="Choose photos to upload" onChange={(e) => e.target.files && void upload(e.target.files)} />
         <p className="text-xs text-muted-foreground">JPG, PNG or WebP. Photos are resized to fit the website automatically.</p>

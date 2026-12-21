@@ -149,9 +149,17 @@ admin.get("/leads", async (c) => {
 });
 
 admin.patch("/leads/:id", async (c) => {
-  const body = (await c.req.json().catch(() => null)) as { status?: Lead["status"] } | null;
-  if (!body?.status || !LEAD_STATUSES.includes(body.status)) return c.json({ ok: false, error: "bad_request" }, 400);
-  const found = await c.get("store").updateLeadStatus(c.req.param("id"), body.status);
+  const body = (await c.req.json().catch(() => null)) as { status?: Lead["status"]; note?: string } | null;
+  const hasStatus = body?.status !== undefined;
+  const hasNote = body?.note !== undefined;
+  if (!body || (!hasStatus && !hasNote)) return c.json({ ok: false, error: "bad_request" }, 400);
+  if (hasStatus && !LEAD_STATUSES.includes(body.status!)) return c.json({ ok: false, error: "bad_request" }, 400);
+  if (hasNote && (typeof body.note !== "string" || body.note.length > 500)) return c.json({ ok: false, error: "bad_request" }, 400);
+  const store = c.get("store");
+  const id = c.req.param("id");
+  let found = true;
+  if (hasStatus) found = (await store.updateLeadStatus(id, body.status!)) && found;
+  if (hasNote && found) found = await store.updateLeadNote(id, body.note!.trim());
   return found ? c.json({ ok: true }) : c.json({ ok: false, error: "not_found" }, 404);
 });
 
