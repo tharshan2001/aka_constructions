@@ -24,7 +24,7 @@ export function ImageField({ value, onChange, label, error, quietLabel }: Props)
         <div className="flex flex-wrap gap-2">
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-              <Button type="button" variant="outline" className="min-h-11 sm:min-h-9">
+              <Button size="sm" type="button" variant="outline" className="min-h-11 sm:min-h-8">
                 <ImageIcon /> {value ? "Change photo" : "Choose photo"}
               </Button>
             </DialogTrigger>
@@ -42,7 +42,7 @@ export function ImageField({ value, onChange, label, error, quietLabel }: Props)
             </DialogContent>
           </Dialog>
           {value && (
-            <Button type="button" variant="ghost" className="min-h-11 sm:min-h-9" onClick={() => onChange("")}>
+            <Button size="sm" type="button" variant="ghost" className="min-h-11 sm:min-h-8" onClick={() => onChange("")}>
               <X /> Remove
             </Button>
           )}

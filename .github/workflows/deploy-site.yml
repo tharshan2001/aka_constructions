@@ -50,6 +50,8 @@ jobs:
         run: npm run build:cloudflare
         env:
           CONTENT_MONGODB_URI: ${{ secrets.CONTENT_MONGODB_URI }}
+          # Public address for sitemap.xml and robots.txt. Set the repository variable SITE_URL once you have a custom domain.
+          NEXT_PUBLIC_SITE_URL: ${{ vars.SITE_URL }}
           CONTENT_REQUIRE_DB: ${{ secrets.CONTENT_MONGODB_URI != '' && 'true' || 'false' }}
       - name: Deploy ./out
         uses: cloudflare/wrangler-action@v3

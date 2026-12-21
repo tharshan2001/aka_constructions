@@ -23,6 +23,7 @@ Pick a page in the sidebar. **Company & pages** is split into small pages: Compa
   new version, so you can undo it.
 - For lists (projects, services...) use the arrows to reorder, **Add** for a new entry and the red bin to
   remove one. Removing asks first, and nothing is lost until you save.
+- **Overview** also shows where recent quote requests came from; how that works and how to tag links is in [analytics.md](analytics.md).
 - Long lists (more than 10 projects, say) are shown 10 at a time with page buttons below. Quote requests (20 a page), photos (24) and History (8) are paged too.
 - If you try to leave a page with unsaved edits, you are asked first.
 - If a field is wrong, a message says which one and what to do. Fix it and save again.

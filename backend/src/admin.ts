@@ -221,6 +221,14 @@ admin.post("/publish", async (c) => {
   return c.json({ ok: true, startedAt: new Date().toISOString() });
 });
 
+/** Where recent quote requests came from, for the overview (last 30 days by default, 1 to 365). */
+admin.get("/leads/sources", async (c) => {
+  const asked = Number(c.req.query("days") ?? 30);
+  const days = Number.isInteger(asked) ? Math.min(365, Math.max(1, asked)) : 30;
+  const items = await c.get("store").countLeadsByChannel(new Date(Date.now() - days * 86_400_000));
+  return c.json({ ok: true, days, items });
+});
+
 admin.get("/publish", async (c) => {
   const last = await c.get("store").getContent("_publish");
   return c.json({ ok: true, last: last ? last.data : null });
@@ -244,8 +252,8 @@ const csvCell = (value: string) => {
 
 admin.get("/export/leads", async (c) => {
   const leads = await c.get("store").listLeads(5000);
-  const head = ["Received", "Name", "Phone", "Service", "Interest", "Source page", "Status"];
-  const rows = leads.map((l) => [l.createdAt.toISOString(), l.name, l.phone, l.service, l.interest, l.source, l.status].map(csvCell).join(","));
+  const head = ["Received", "Name", "Phone", "Service", "Interest", "Source page", "Found us via", "Campaign", "Status"];
+  const rows = leads.map((l) => [l.createdAt.toISOString(), l.name, l.phone, l.service, l.interest, l.source, l.channel ?? "", l.campaign ?? "", l.status].map(csvCell).join(","));
   return new Response(`\uFEFF${[head.map(csvCell).join(","), ...rows].join("\r\n")}\r\n`, {
     headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="quote-requests.csv"', "cache-control": "no-store" },
   });

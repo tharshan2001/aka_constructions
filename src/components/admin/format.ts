@@ -36,3 +36,23 @@ export function nameFromEmail(email: string) {
     .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
     .join(" ") || "Editor";
 }
+
+const CHANNEL_LABEL: Record<string, string> = {
+  google: "Google",
+  bing: "Bing",
+  duckduckgo: "DuckDuckGo",
+  facebook: "Facebook",
+  instagram: "Instagram",
+  whatsapp: "WhatsApp",
+  youtube: "YouTube",
+  linkedin: "LinkedIn",
+  twitter: "X (Twitter)",
+  direct: "Direct (typed the address or saved link)",
+  unknown: "Not recorded",
+};
+
+/** Plain-words name for how a visitor found the site. Tagged links ("utm_source=flyer") show as typed. */
+export const channelLabel = (channel: string | undefined) => {
+  const key = (channel ?? "").trim();
+  return CHANNEL_LABEL[key] ?? (key ? key.charAt(0).toUpperCase() + key.slice(1) : CHANNEL_LABEL.unknown);
+};

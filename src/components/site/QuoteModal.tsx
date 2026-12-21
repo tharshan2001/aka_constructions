@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { Icon } from "@/components/icons";
 import { serviceOptions } from "@/lib/data/services";
 import { settings } from "@/lib/data/settings";
+import { readAttribution } from "@/lib/attribution";
 
 type Props = { prefill: string; onClose: () => void };
 type Fields = { name: string; phone: string; service: string };
@@ -109,7 +110,7 @@ export function QuoteModal({ prefill, onClose }: Props) {
     if (data.get("botcheck")) return; // honeypot: bots fill hidden fields
 
     const { endpoint, accessKey, notifyEmail } = settings.forms;
-    const payload = { ...fields, interest, source: window.location.pathname };
+    const payload = { ...fields, interest, source: window.location.pathname, ...readAttribution() };
     setSubmitError("");
 
     if (!endpoint) {

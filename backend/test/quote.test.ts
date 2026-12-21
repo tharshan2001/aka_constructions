@@ -48,12 +48,23 @@ describe("POST /api/quote", () => {
     [{ ...good, phone: "12" }, "phone"],
     [{ ...good, service: "Hack the planet" }, "service"],
     [{ ...good, source: "https://evil.test" }, "source"],
+    [{ ...good, channel: "<script>" }, "channel"],
+    [{ ...good, campaign: "x".repeat(101) }, "campaign"],
   ])("rejects bad input %#", async (body, field) => {
     const res = await post(body);
     expect(res.status).toBe(400);
     const json = (await res.json()) as { errors: Record<string, string> };
     expect(Object.keys(json.errors)).toContain(field);
     expect(getMemoryStore().leads).toHaveLength(0);
+  });
+
+  it("keeps how the visitor found the site, and works without it", async () => {
+    await post({ ...good, channel: "google", campaign: "spring offer" });
+    await post({ ...good, phone: "0771111111" });
+    const [first, second] = getMemoryStore().leads;
+    expect(first.channel).toBe("google");
+    expect(first.campaign).toBe("spring offer");
+    expect(second.channel).toBe("");
   });
 
   it("silently drops honeypot submissions", async () => {

@@ -51,6 +51,21 @@ describe.each(makers)("Store contract: %s", (_name, make) => {
     expect(counts.contacted).toBeGreaterThanOrEqual(1);
   });
 
+  it("counts recent requests by channel, merging blanks into unknown", async () => {
+    const since = new Date(Date.now() - 1000 * 60 * 60);
+    await store.addLead(lead({ name: "ch-1", channel: "ch-test-google", createdAt: new Date() }));
+    await store.addLead(lead({ name: "ch-2", channel: "ch-test-google", createdAt: new Date() }));
+    await store.addLead(lead({ name: "ch-3", channel: "ch-test-facebook", createdAt: new Date() }));
+    await store.addLead(lead({ name: "ch-old", channel: "ch-test-old", createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24) }));
+    const rows = await store.countLeadsByChannel(since);
+    expect(rows.find((r) => r.channel === "ch-test-google")?.count).toBe(2);
+    expect(rows.find((r) => r.channel === "ch-test-facebook")?.count).toBe(1);
+    expect(rows.find((r) => r.channel === "ch-test-old")).toBeUndefined();
+    expect(rows.filter((r) => r.channel === "unknown").length).toBeLessThanOrEqual(1);
+    const counts = rows.map((r) => r.count);
+    expect(counts).toEqual([...counts].sort((a, b) => b - a));
+  });
+
   it("saves a note on a lead and reports unknown ids", async () => {
     await store.addLead(lead({ name: "noted" }));
     const [saved] = await store.listLeads(10);

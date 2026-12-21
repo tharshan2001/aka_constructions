@@ -12,6 +12,7 @@ import { Icon } from "@/components/icons";
 import Link from "next/link";
 import type { Project } from "@/lib/data/projects";
 import { QuoteModal } from "@/components/site/QuoteModal";
+import { captureAttribution } from "@/lib/attribution";
 
 type SiteContextValue = {
   openQuote: (prefill?: string) => void;
@@ -30,6 +31,9 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [quotePrefill, setQuotePrefill] = useState("");
   const [project, setProject] = useState<Project | null>(null);
+
+  // Note how the visitor found us, for the "where do requests come from" numbers.
+  useEffect(() => captureAttribution(), []);
 
   const openQuote = useCallback((prefill = "") => {
     setQuotePrefill(prefill);

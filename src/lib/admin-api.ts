@@ -16,7 +16,8 @@ export type JsonSchema = {
 export type ContentList = { name: string; source: "database" | "seed"; updatedAt: string | null; updatedBy: string | null }[];
 export type ContentDoc = { name: string; source: "database" | "seed"; data: unknown; schema: JsonSchema; updatedAt: string | null; updatedBy: string | null };
 export type Revision = { updatedAt: string; updatedBy: string };
-export type Lead = { id: string; name: string; phone: string; service: string; interest: string; source: string; status: "new" | "contacted" | "closed"; note?: string; createdAt: string };
+export type Lead = { id: string; name: string; phone: string; service: string; interest: string; source: string; channel?: string; campaign?: string; status: "new" | "contacted" | "closed"; note?: string; createdAt: string };
+export type ChannelCount = { channel: string; count: number };
 
 /** A server-side page: `total` counts every match, not just this page. */
 export type Page<T> = { items: T[]; total: number; page: number; pageSize: number };
@@ -62,6 +63,7 @@ export const api = {
     request<{ updatedAt: string }>(`/content/${name}/restore`, send("POST", { revisionUpdatedAt, expectedUpdatedAt })),
   leads: (opts: { page?: number; pageSize?: number; status?: Lead["status"] | "all" } = {}) =>
     request<Page<Lead> & { counts: LeadCounts }>(`/leads?page=${opts.page ?? 1}&pageSize=${opts.pageSize ?? 20}&status=${opts.status ?? "all"}`),
+  leadSources: (days = 30) => request<{ days: number; items: ChannelCount[] }>(`/leads/sources?days=${days}`),
   setLeadStatus: (id: string, status: Lead["status"]) => request<{ ok: true }>(`/leads/${id}`, send("PATCH", { status })),
   setLeadNote: (id: string, note: string) => request<{ ok: true }>(`/leads/${id}`, send("PATCH", { note })),
   lastPublish: () => request<{ last: { at: string; by: string } | null }>("/publish").then((r) => r.last),

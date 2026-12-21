@@ -22,4 +22,7 @@ export const makeQuoteSchema = (services) =>
       .max(200)
       .refine((v) => v === "" || v.startsWith("/"), "invalid source")
       .default(""),
+    // How the visitor found the site: a utm_source tag, a known referrer, or "direct". Short plain text only.
+    channel: z.string().trim().max(60).regex(/^[a-z0-9 ._-]*$/, "invalid channel").default(""),
+    campaign: z.string().trim().max(100).regex(/^[a-z0-9 ._-]*$/, "invalid campaign").default(""),
   });

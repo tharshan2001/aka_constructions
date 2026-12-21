@@ -267,7 +267,7 @@ function ArrayField({ schema, value, onChange, path, label, errors }: Props) {
           onChange={(next) => onChange(items.map((existing, i) => (i === index ? next : existing)))}
         />
       ))}
-      <Button type="button" variant="outline" className="min-h-11 justify-self-start sm:min-h-9" onClick={() => {
+      <Button size="sm" type="button" variant="outline" className="min-h-11 justify-self-start sm:min-h-8" onClick={() => {
         onChange([...items, withNextId(blank(itemSchema), items)]);
         // Jump to the page that holds the new entry.
         if (paged || items.length + 1 > LIST_PAGE_SIZE) setListPage(Math.ceil((items.length + 1) / LIST_PAGE_SIZE));

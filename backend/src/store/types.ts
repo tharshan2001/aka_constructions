@@ -6,6 +6,9 @@ export type Lead = {
   service: string;
   interest: string;
   source: string;
+  /** How the visitor found the site ("google", "facebook", a utm_source tag, "direct"). Missing on older requests. */
+  channel?: string;
+  campaign?: string;
   /** Salted hash of the visitor IP. The raw IP is never stored. */
   ipHash: string;
   status: "new" | "contacted" | "closed";
@@ -33,6 +36,8 @@ export interface Store {
   /** One page of leads, new ones first and then newest first; `status` narrows to one status. `total` counts every match. */
   listLeadsPage(opts: { status?: Lead["status"]; skip: number; limit: number }): Promise<{ items: Lead[]; total: number }>;
   countLeadsByStatus(): Promise<Record<Lead["status"], number>>;
+  /** Requests received since a date, grouped by channel (blank or missing counts as "unknown"), biggest first. */
+  countLeadsByChannel(since: Date): Promise<{ channel: string; count: number }[]>;
   /** Returns false when no lead has that id. */
   updateLeadStatus(id: string, status: Lead["status"]): Promise<boolean>;
   /** Returns false when no lead has that id. */
@@ -58,4 +63,14 @@ export class ConflictError extends Error {
     super(`Content "${name}" was changed by someone else. Reload and try again.`);
     this.name = "ConflictError";
   }
+}
+
+/** Turns raw channel counts into the final list: blank becomes "unknown", duplicates merge, biggest first. */
+export function tidyChannels(rows: { channel: string | null | undefined; count: number }[]) {
+  const merged = new Map<string, number>();
+  for (const { channel, count } of rows) {
+    const key = channel && channel.trim() ? channel : "unknown";
+    merged.set(key, (merged.get(key) ?? 0) + count);
+  }
+  return [...merged].map(([channel, count]) => ({ channel, count })).sort((a, b) => b.count - a.count || a.channel.localeCompare(b.channel));
 }

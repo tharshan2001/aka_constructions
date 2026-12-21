@@ -1,6 +1,6 @@
 import { MongoClient, ObjectId, type Collection, type Db, type MongoClientOptions } from "mongodb";
 import { ensureIndexes } from "./indexes.mjs";
-import { ConflictError, type ContentDoc, type Lead, type Store } from "./types";
+import { ConflictError, tidyChannels, type ContentDoc, type Lead, type Store } from "./types";
 
 type ContentRow = { _id: string; data: unknown; updatedAt: Date; updatedBy: string };
 type RevisionRow = { name: string; data: unknown; updatedAt: Date; updatedBy: string; savedAt: Date };
@@ -68,6 +68,10 @@ export class MongoStore implements Store {
     const counts = { new: 0, contacted: 0, closed: 0 };
     for (const row of rows) if (row._id in counts) counts[row._id as Lead["status"]] = row.n as number;
     return counts;
+  }
+  async countLeadsByChannel(since: Date) {
+    const rows = await (await this.leads()).aggregate([{ $match: { createdAt: { $gte: since } } }, { $group: { _id: "$channel", n: { $sum: 1 } } }]).toArray();
+    return tidyChannels(rows.map((r) => ({ channel: r._id as string | null, count: r.n as number })));
   }
   async updateLeadStatus(id: string, status: Lead["status"]) {
     if (!ObjectId.isValid(id)) return false;

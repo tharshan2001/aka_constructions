@@ -10,16 +10,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { PageHeader } from "./PageHeader";
+import { PageFrame } from "./PageHeader";
 import { Pager } from "./Pager";
-import { STATUSES, STATUS_LABEL, dateTime, telHref, timeAgo } from "./format";
+import { STATUSES, STATUS_LABEL, channelLabel, dateTime, telHref, timeAgo } from "./format";
 import { api, type Lead, type LeadCounts, type Page } from "@/lib/admin-api";
 
 const DAY = 24 * 60 * 60 * 1000;
 
 export function CallButton({ lead, className }: { lead: Lead; className?: string }) {
   return (
-    <Button asChild variant={lead.status === "new" ? "default" : "outline"} size="sm" className={`min-h-11 sm:min-h-9 ${className ?? ""}`}>
+    <Button asChild variant={lead.status === "new" ? "default" : "outline"} size="sm" className={`min-h-11 sm:min-h-8 ${className ?? ""}`}>
       <a href={telHref(lead.phone)} aria-label={`Call ${lead.name} on ${lead.phone}`}>
         <Phone /> <span className="tabular-nums">{lead.phone}</span>
       </a>
@@ -68,7 +68,7 @@ function LeadNote({ lead, onSaved }: { lead: Lead; onSaved: (note: string) => vo
       <Button
         variant="ghost"
         size="sm"
-        className="h-auto min-h-11 max-w-56 justify-start whitespace-normal py-1 text-left font-normal text-muted-foreground sm:min-h-9"
+        className="h-auto min-h-11 max-w-56 justify-start whitespace-normal py-1 text-left font-normal text-muted-foreground sm:min-h-8"
         onClick={() => {
           setText(lead.note ?? "");
           setEditing(true);
@@ -198,12 +198,23 @@ export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
     </time>
   );
 
+  const filters = (
+    <Tabs value={filter} onValueChange={(v) => changeFilter(v as Filter)}>
+      <TabsList>
+        {(["all", ...STATUSES] as Filter[]).map((f) => (
+          <TabsTrigger key={f} value={f} className="min-h-9">
+            {f === "all" ? "All" : STATUS_LABEL[f]} <span className="ml-1.5 tabular-nums text-muted-foreground">{counts[f]}</span>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  );
+
   return (
-    <div>
-      <PageHeader
-        title="Quote requests"
-        description={counts.all === 0 ? "People who ask for a quote on the website appear here." : `${counts.new} new of ${counts.all}. Call new requests first, then mark them as contacted.`}
-      >
+    <PageFrame
+      title="Quote requests"
+      description={counts.all === 0 ? "People who ask for a quote on the website appear here." : `${counts.new} new of ${counts.all}. Call new requests first, then mark them as contacted.`}
+      actions={
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => {
               const download = api.exportLeads();
@@ -215,8 +226,10 @@ export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
             <RefreshCw className={fetching ? "animate-spin" : undefined} /> Refresh
           </Button>
         </div>
-      </PageHeader>
-
+      }
+      toolbar={counts.all === 0 ? undefined : filters}
+      footer={counts.all === 0 || data.total <= data.pageSize ? undefined : <Pager page={data.page} pageSize={data.pageSize} total={data.total} onPage={goPage} noun="requests" busy={fetching} />}
+    >
       {error && (
         <Alert variant="destructive" className="mb-4">
           <AlertTitle>Could not refresh</AlertTitle>
@@ -228,16 +241,6 @@ export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
         <p className="rounded-lg border bg-card p-10 text-center text-sm text-muted-foreground">No quote requests yet. They appear here when someone fills in the quote form.</p>
       ) : (
         <>
-          <Tabs value={filter} onValueChange={(v) => changeFilter(v as Filter)} className="mb-4">
-            <TabsList>
-              {(["all", ...STATUSES] as Filter[]).map((f) => (
-                <TabsTrigger key={f} value={f} className="min-h-9">
-                  {f === "all" ? "All" : STATUS_LABEL[f]} <span className="ml-1.5 tabular-nums text-muted-foreground">{counts[f]}</span>
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-
           <div className={fetching ? "opacity-60 transition-opacity" : "transition-opacity"} aria-busy={fetching}>
             {shown.length === 0 ? (
               <p className="rounded-lg border bg-card p-10 text-center text-sm text-muted-foreground">Nothing here. Every request is in another tab.</p>
@@ -252,6 +255,7 @@ export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
                           {lead.service}
                           {lead.interest ? ` · ${lead.interest}` : ""}
                         </p>
+                        {lead.channel && <p className="text-xs text-muted-foreground">Found us via {channelLabel(lead.channel)}</p>}
                         <p className="text-xs text-muted-foreground">{when(lead)}</p>
                       </div>
                       <CallButton lead={lead} className="justify-self-start" />
@@ -260,16 +264,16 @@ export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
                     </li>
                   ))}
                 </ul>
-                <div className="hidden rounded-lg border bg-card md:block">
+                {/* The table's own wrapper must not scroll, or the sticky header would stick to it and not to the page body. */}
+                <div className="hidden rounded-lg border bg-card md:block [&>div]:overflow-visible">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Received</TableHead>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Phone</TableHead>
-                        <TableHead>Service</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Note</TableHead>
+                        {["Received", "Name", "Phone", "Service", "Status", "Note"].map((h) => (
+                          <TableHead key={h} className="sticky top-0 z-10 bg-card first:rounded-tl-lg last:rounded-tr-lg">
+                            {h}
+                          </TableHead>
+                        ))}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -283,6 +287,7 @@ export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
                           <TableCell>
                             {lead.service}
                             {lead.interest ? <span className="block text-muted-foreground">{lead.interest}</span> : null}
+                            {lead.channel ? <span className="block text-xs text-muted-foreground">via {channelLabel(lead.channel)}</span> : null}
                           </TableCell>
                           <TableCell>
                             <StatusSelect lead={lead} onChange={(status) => setStatus(lead, status)} />
@@ -298,10 +303,9 @@ export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
               </>
             )}
           </div>
-          <Pager className="mt-4" page={data.page} pageSize={data.pageSize} total={data.total} onPage={goPage} noun="requests" busy={fetching} />
           <p className="mt-4 text-xs text-muted-foreground">Requests are removed automatically after 12 months. Download the spreadsheet first if you want to keep them.</p>
         </>
       )}
-    </div>
+    </PageFrame>
   );
 }

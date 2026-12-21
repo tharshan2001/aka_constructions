@@ -1,4 +1,4 @@
-import { ConflictError, type ContentDoc, type Lead, type Store } from "./types";
+import { ConflictError, tidyChannels, type ContentDoc, type Lead, type Store } from "./types";
 
 /** In-memory store for tests and local dev (STORE=memory). Data is lost on restart. */
 export class MemoryStore implements Store {
@@ -23,6 +23,11 @@ export class MemoryStore implements Store {
     const counts = { new: 0, contacted: 0, closed: 0 };
     for (const l of this.leads) counts[l.status] += 1;
     return counts;
+  }
+  async countLeadsByChannel(since: Date) {
+    const tally = new Map<string, number>();
+    for (const l of this.leads) if (l.createdAt >= since) tally.set(l.channel ?? "", (tally.get(l.channel ?? "") ?? 0) + 1);
+    return tidyChannels([...tally].map(([channel, count]) => ({ channel, count })));
   }
   async updateLeadStatus(id: string, status: Lead["status"]) {
     const lead = this.leads.find((l) => l.id === id);

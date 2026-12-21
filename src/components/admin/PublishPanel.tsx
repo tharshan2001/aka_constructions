@@ -5,7 +5,7 @@ import { CheckCircle2, ExternalLink, Loader2, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { withBase } from "@/lib/asset";
-import { PageHeader } from "./PageHeader";
+import { PageFrame } from "./PageHeader";
 import { PublishDialog } from "./PublishDialog";
 import { docTitle } from "./nav";
 import { dateTime, timeAgo } from "./format";
@@ -25,8 +25,7 @@ export function PublishPanel({ data }: { data: Dashboard }) {
   const titles = pending.map(docTitle);
 
   return (
-    <div>
-      <PageHeader title="Publish" description="Saving stores your changes. Publishing puts them on the public website." />
+    <PageFrame title="Publish" description="Saving stores your changes. Publishing puts them on the public website.">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -70,6 +69,6 @@ export function PublishPanel({ data }: { data: Dashboard }) {
           </Button>
         </CardFooter>
       </Card>
-    </div>
+    </PageFrame>
   );
 }

@@ -151,6 +151,20 @@ describe("admin leads", () => {
     expect((await call("/leads/1", { method: "PATCH", body: JSON.stringify({ status: "won" }) })).status).toBe(400);
     expect((await call("/leads/99", { method: "PATCH", body: JSON.stringify({ status: "closed" }) })).status).toBe(404);
   });
+  it("summarises where recent requests came from", async () => {
+    const store = getMemoryStore();
+    await store.addLead({ ...lead, channel: "google", createdAt: new Date() });
+    await store.addLead({ ...lead, channel: "google", createdAt: new Date() });
+    await store.addLead({ ...lead, channel: "direct", createdAt: new Date() });
+    await store.addLead({ ...lead, createdAt: new Date() });
+    await store.addLead({ ...lead, channel: "facebook", createdAt: new Date(Date.now() - 40 * 86_400_000) });
+    const body = await (await call("/leads/sources")).json();
+    expect(body.days).toBe(30);
+    expect(body.items).toEqual([{ channel: "google", count: 2 }, { channel: "direct", count: 1 }, { channel: "unknown", count: 1 }]);
+    expect((await (await call("/leads/sources?days=90")).json()).items.map((r: { channel: string }) => r.channel)).toContain("facebook");
+    expect((await (await call("/leads/sources?days=zzz")).json()).days).toBe(30);
+  });
+
   it("pages leads server-side: new first, filtered by status, with counts", async () => {
     const store = getMemoryStore();
     for (let i = 0; i < 5; i++) await store.addLead({ ...lead, name: `L${i}`, status: i % 2 ? "contacted" : "new", createdAt: new Date(1000 * (i + 1)) });

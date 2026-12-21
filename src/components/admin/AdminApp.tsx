@@ -17,7 +17,7 @@ import { AppSidebar } from "./AppSidebar";
 import { ContentEditor } from "./ContentEditor";
 import { LeadsPanel } from "./LeadsPanel";
 import { MediaLibrary } from "./MediaLibrary";
-import { PageHeader } from "./PageHeader";
+import { PageFrame } from "./PageHeader";
 import { Overview } from "./Overview";
 import { PublishDialog } from "./PublishDialog";
 import { PublishPanel } from "./PublishPanel";
@@ -121,32 +121,29 @@ export function AdminApp() {
               )}
             </div>
           </header>
-          {/* Same pattern as the Ebee admin: the shell is one screen tall, the padding stays put and only the scroll region inside it moves, so docked action bars stay in view. */}
-          <div className="flex min-h-0 flex-1 flex-col px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">
-          <div id="page-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <div id="page" className={`mx-auto w-full pb-6 ${wide ? "max-w-5xl" : "max-w-4xl"}`}>
-            {!signedIn ? (
-              <div aria-busy="true" className="grid gap-4">
-                <Skeleton className="h-8 w-56" />
-                <Skeleton className="h-64 w-full" />
-              </div>
-            ) : (
-              <>
-                {view.kind === "overview" && <Overview data={data} email={email} />}
-                {view.kind === "leads" && <LeadsPanel onChanged={data.reload} />}
-                {view.kind === "media" && (
-                  <>
-                    <PageHeader title="Images" description="Photos you upload here can be used in any image field. New photos go live on the next Publish." />
-                    <MediaLibrary />
-                  </>
-                )}
-                {view.kind === "publish" && <PublishPanel data={data} />}
-                {view.kind === "content" && <ContentEditor key={`${view.name}/${view.part ?? ""}`} name={view.name} part={view.part} data={data} />}
-              </>
-            )}
-          </div>
-          </div>
-          </div>
+          {/* Ebee admin shell: one screen tall, header fixed, and each page owns its own scrolling body and pinned footer. */}
+          <main id="main-content" className="flex min-h-0 flex-1 flex-col px-4 pt-4 pb-3 sm:px-6 sm:pt-6 lg:px-8">
+            <div id="page" className={`mx-auto flex min-h-0 w-full flex-1 flex-col ${wide ? "max-w-5xl" : "max-w-4xl"}`}>
+              {!signedIn ? (
+                <div aria-busy="true" className="grid gap-4">
+                  <Skeleton className="h-8 w-56" />
+                  <Skeleton className="h-64 w-full" />
+                </div>
+              ) : (
+                <>
+                  {view.kind === "overview" && <Overview data={data} email={email} />}
+                  {view.kind === "leads" && <LeadsPanel onChanged={data.reload} />}
+                  {view.kind === "media" && (
+                    <PageFrame scroll={false} title="Images" description="Photos you upload here can be used in any image field. New photos go live on the next Publish.">
+                      <MediaLibrary />
+                    </PageFrame>
+                  )}
+                  {view.kind === "publish" && <PublishPanel data={data} />}
+                  {view.kind === "content" && <ContentEditor key={`${view.name}/${view.part ?? ""}`} name={view.name} part={view.part} data={data} />}
+                </>
+              )}
+            </div>
+          </main>
         </SidebarInset>
         <LeaveGuard />
         <Toaster richColors closeButton position="top-center" visibleToasts={3} />

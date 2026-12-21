@@ -114,4 +114,11 @@ describe("admin backup and export routes", () => {
     expect(text).not.toContain("secret");
     expect(text).toContain("2026-12-01T10:00:00.000Z");
   });
+
+  it("includes the channel and campaign in the CSV", async () => {
+    await getMemoryStore().addLead({ name: "Asha", phone: "0771234567", service: "x", interest: "", source: "/", channel: "facebook", campaign: "spring", ipHash: "h", status: "new", createdAt: new Date("2026-12-01T10:00:00Z") });
+    const text = await (await call("/export/leads")).text();
+    expect(text).toContain('"Found us via","Campaign"');
+    expect(text).toContain('"facebook","spring"');
+  });
 });

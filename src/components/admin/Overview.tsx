@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CallButton } from "./LeadsPanel";
-import { PageHeader } from "./PageHeader";
+import { PageFrame } from "./PageHeader";
 import { PublishDialog } from "./PublishDialog";
 import { EDIT_LINKS, docTitle, hrefFor } from "./nav";
+import { channelLabel } from "./format";
 import { STATUS_LABEL, dateTime, nameFromEmail, timeAgo } from "./format";
 import type { Dashboard } from "./useDashboard";
 
@@ -56,9 +57,8 @@ export function Overview({ data, email }: { data: Dashboard; email: string }) {
   const titles = pending.map(docTitle);
 
   return (
+    <PageFrame title={`Welcome back, ${nameFromEmail(email).split(" ")[0]}`} description="What needs you today.">
     <div className="grid gap-6">
-      <PageHeader title={`Welcome back, ${nameFromEmail(email).split(" ")[0]}`} description="What needs you today." />
-
       <Card>
         <CardContent className="grid divide-y p-0">
           <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
@@ -130,6 +130,34 @@ export function Overview({ data, email }: { data: Dashboard; email: string }) {
 
       <Card>
         <CardHeader>
+          <CardTitle className="text-base">Where requests come from</CardTitle>
+          <CardDescription>Quote requests in the last 30 days, by how the visitor found the website.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!data.sources ? (
+            <Skeleton className="h-20 w-full" />
+          ) : data.sources.length === 0 ? (
+            <p className="py-2 text-sm text-muted-foreground">No requests in the last 30 days yet.</p>
+          ) : (
+            <ul className="grid gap-3">
+              {data.sources.map(({ channel, count }) => (
+                <li key={channel} className="grid gap-1 text-sm">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 truncate">{channelLabel(channel)}</span>
+                    <span className="shrink-0 font-medium tabular-nums">{count}</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round((count / data.sources![0].count) * 100)}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle className="text-base">Edit the website</CardTitle>
           <CardDescription>Pick a section. Changes go live when you publish.</CardDescription>
         </CardHeader>
@@ -157,5 +185,6 @@ export function Overview({ data, email }: { data: Dashboard; email: string }) {
 
       <BackupLine data={data} />
     </div>
+    </PageFrame>
   );
 }

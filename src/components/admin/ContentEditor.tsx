@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PageHeader } from "./PageHeader";
+import { PageFrame } from "./PageHeader";
 import { PublishDialog } from "./PublishDialog";
 import { SchemaForm, humanize } from "./SchemaForm";
 import { setDirty } from "./dirty";
@@ -179,9 +179,51 @@ export function ContentEditor({ name, part, data }: { name: string; part?: Setti
   const flat = Object.values(doc.schema.properties ?? {}).every((p) => p.type === "array");
   const form = formFor();
 
+  const footer = (
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 text-sm text-muted-foreground" aria-live="polite">
+            {saving ? (
+              "Saving…"
+            ) : errorCount > 0 ? (
+              <span className="text-destructive">
+                {errorCount} {errorCount === 1 ? "problem" : "problems"} to fix
+              </span>
+            ) : dirty ? (
+              <>
+                Unsaved changes<span className="hidden sm:inline">. Save or discard them to use History.</span>
+              </>
+            ) : waiting ? (
+              "Saved. Not on the website yet."
+            ) : (
+              "All changes saved."
+            )}
+          </p>
+          <div className="flex shrink-0 items-center gap-2">
+            {dirty && (
+              <Button size="sm" variant="ghost" className="min-h-11 sm:min-h-8" onClick={() => { setDraft(doc.data); setErrors({}); }} disabled={saving}>
+                Discard
+              </Button>
+            )}
+            <History_ name={name} current={doc.updatedAt} onRestored={() => { data.reload(); load(); }} disabled={dirty} />
+            {waiting && (
+              <PublishDialog data={data}>
+                <Button size="sm" variant="outline" className="min-h-11 sm:min-h-8">
+                  Publish
+                </Button>
+              </PublishDialog>
+            )}
+            <Button size="sm" className="min-h-11 sm:min-h-8" onClick={save} disabled={!dirty || saving}>
+              {saving ? <Loader2 className="animate-spin" /> : <Save />} {saving ? "Saving" : "Save"}
+            </Button>
+          </div>
+        </div>
+  );
+
   return (
-    <div>
-      <PageHeader title={section?.title ?? humanize(name)} description={section?.description}>
+    <PageFrame
+      title={section?.title ?? humanize(name)}
+      description={section?.description}
+      actions={
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <Badge variant={doc.source === "database" ? "default" : "secondary"}>{doc.source === "database" ? "Edited" : "Not edited yet"}</Badge>
           <span>{doc.updatedAt ? `Last saved ${timeAgo(doc.updatedAt)}${doc.updatedBy ? ` by ${nameFromEmail(doc.updatedBy)}` : ""}` : "Showing the original text"}</span>
@@ -191,8 +233,9 @@ export function ContentEditor({ name, part, data }: { name: string; part?: Setti
             </a>
           </Button>
         </div>
-      </PageHeader>
-
+      }
+      footer={footer}
+    >
       <div className="grid gap-5">
         {conflict && (
           <Alert variant="destructive">
@@ -238,48 +281,7 @@ export function ContentEditor({ name, part, data }: { name: string; part?: Setti
           </Card>
         )}
       </div>
-
-      {/* Docked to the bottom of the scroll area while a long form scrolls. */}
-      <div className="sticky bottom-0 z-10 mt-6 border-t bg-background py-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 text-sm text-muted-foreground" aria-live="polite">
-            {saving ? (
-              "Saving…"
-            ) : errorCount > 0 ? (
-              <span className="text-destructive">
-                {errorCount} {errorCount === 1 ? "problem" : "problems"} to fix
-              </span>
-            ) : dirty ? (
-              <>
-                Unsaved changes<span className="hidden sm:inline">. Save or discard them to use History.</span>
-              </>
-            ) : waiting ? (
-              "Saved. Not on the website yet."
-            ) : (
-              "All changes saved."
-            )}
-          </p>
-          <div className="flex shrink-0 items-center gap-2">
-            {dirty && (
-              <Button variant="ghost" className="min-h-11 sm:min-h-9" onClick={() => { setDraft(doc.data); setErrors({}); }} disabled={saving}>
-                Discard
-              </Button>
-            )}
-            <History_ name={name} current={doc.updatedAt} onRestored={() => { data.reload(); load(); }} disabled={dirty} />
-            {waiting && (
-              <PublishDialog data={data}>
-                <Button variant="outline" className="min-h-11 sm:min-h-9">
-                  Publish
-                </Button>
-              </PublishDialog>
-            )}
-            <Button className="min-h-11 sm:min-h-9" onClick={save} disabled={!dirty || saving}>
-              {saving ? <Loader2 className="animate-spin" /> : <Save />} {saving ? "Saving" : "Save"}
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
+    </PageFrame>
   );
 }
 
@@ -328,7 +330,7 @@ function History_({ name, current, onRestored, disabled }: { name: string; curre
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline" className="min-h-11 sm:min-h-9" disabled={disabled} aria-label="History of saved versions">
+        <Button size="sm" variant="outline" className="min-h-11 sm:min-h-8" disabled={disabled} aria-label="History of saved versions">
           <History /> <span className="hidden sm:inline">History</span>
         </Button>
       </DialogTrigger>

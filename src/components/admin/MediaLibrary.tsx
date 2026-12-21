@@ -111,8 +111,24 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
     );
   }
 
+  // On the Images page the dropzone stays put, the photos scroll and the pager is pinned below (Ebee list-page pattern).
+  // Inside the photo picker dialog the dialog itself scrolls, so everything just flows.
+  const pinned = !onSelect;
+  const pager = list && list.total > list.pageSize && (
+    <Pager
+      page={list.page}
+      pageSize={list.pageSize}
+      total={list.total}
+      noun="photos"
+      busy={fetching}
+      onPage={(next) => {
+        setFetching(true);
+        setPage(next);
+      }}
+    />
+  );
   return (
-    <div className="grid gap-4">
+    <div className={pinned ? "flex h-full min-h-0 flex-col gap-4" : "grid gap-4"}>
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -124,7 +140,7 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
           setDragging(false);
           void upload(e.dataTransfer.files);
         }}
-        className={`grid justify-items-center gap-2 rounded-lg border-2 border-dashed p-6 text-center transition-colors ${dragging ? "border-primary bg-accent" : "border-input"}`}
+        className={`grid shrink-0 justify-items-center gap-2 rounded-lg border-2 border-dashed p-6 text-center transition-colors ${dragging ? "border-primary bg-accent" : "border-input"}`}
       >
         <Upload className="size-6 text-muted-foreground" aria-hidden="true" />
         <p className="text-sm">Drag photos here, or</p>
@@ -151,6 +167,7 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
         <p className="py-6 text-center text-sm text-muted-foreground">No uploaded images yet.</p>
       ) : (
         <>
+        <div className={pinned ? "min-h-0 flex-1 overflow-y-auto overscroll-contain" : undefined}>
         <ul className={`grid grid-cols-2 gap-3 transition-opacity sm:grid-cols-3 md:grid-cols-4 ${fetching ? "opacity-60" : ""}`} aria-busy={fetching}>
           {items.map((item) => {
             const body = (
@@ -173,17 +190,8 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
             );
           })}
         </ul>
-        <Pager
-          page={list!.page}
-          pageSize={list!.pageSize}
-          total={list!.total}
-          noun="photos"
-          busy={fetching}
-          onPage={(next) => {
-            setFetching(true);
-            setPage(next);
-          }}
-        />
+        </div>
+        {pager && <div className={pinned ? "shrink-0 border-t bg-background pt-3" : undefined}>{pager}</div>}
         </>
       )}
     </div>
