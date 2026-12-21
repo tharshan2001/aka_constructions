@@ -19,8 +19,9 @@ export function LazyHouseTimelapse() {
     const el = ref.current;
     if (!el) return;
     if (!("IntersectionObserver" in window)) {
-      setNear(true);
-      return;
+      // Very old browsers: no way to tell when it is near, so load it right after mount.
+      const frame = requestAnimationFrame(() => setNear(true));
+      return () => cancelAnimationFrame(frame);
     }
     const io = new IntersectionObserver(
       (entries) => {
