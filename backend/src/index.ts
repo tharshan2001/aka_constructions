@@ -5,7 +5,6 @@ import services from "../../content/services.json";
 import { admin } from "./admin";
 import { runBackup } from "./backup";
 import type { Env } from "./env";
-import { fetchGoogleReviews } from "./reviews";
 import { allowedOrigin, hashIp, safeEqual, verifyTurnstile } from "./spam";
 import { createStore, type Store } from "./store";
 
@@ -39,24 +38,6 @@ app.use(
 app.route("/api/admin", admin);
 
 app.get("/api/health", (c) => c.json({ ok: true, store: c.env.STORE === "memory" ? "memory" : "mongo" }));
-
-// Google reviews for the site. Cached for six hours so visitors never spend Places API quota.
-app.get("/api/reviews", async (c) => {
-  const cache = typeof caches === "undefined" ? undefined : (caches as unknown as { default: Cache }).default;
-  const key = new Request(new URL("/api/reviews", c.req.url).toString());
-  const hit = await cache?.match(key).catch(() => undefined);
-  if (hit) return c.newResponse(hit.body, hit);
-  try {
-    const payload = await fetchGoogleReviews(c.env);
-    if (!payload) return c.json({ ok: true, rating: null, count: 0, mapsUrl: "", reviews: [] });
-    const response = c.json(payload, 200, { "Cache-Control": "public, max-age=21600" });
-    if (cache) await defer(c, cache.put(key, response.clone()).catch(() => undefined));
-    return response;
-  } catch (error) {
-    console.error("Google reviews failed", error);
-    return c.json({ ok: false, error: "unavailable" }, 502);
-  }
-});
 
 app.post("/api/quote", async (c) => {
   const origin = c.req.header("origin");

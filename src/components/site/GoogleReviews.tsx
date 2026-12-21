@@ -1,13 +1,10 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import { settings } from "@/lib/data/settings";
 
-type Review = { author: string; authorUrl: string; photo: string; rating: number; text: string; when: string };
-type Payload = { rating: number | null; count: number; mapsUrl: string; reviews: Review[] };
+type Review = { author: string; rating: number; text: string; when?: string };
 
-// The reviews come from the same API as the quote form (GET /api/reviews), which reads them from Google.
-const endpoint = settings.forms.endpoint.replace(/\/api\/quote\/?$/, "/api/reviews");
+// The JSON file's empty list has no useful inferred type, so state the shape here (the build validator enforces it).
+const { rating, count, profileUrl } = settings.googleReviews;
+const items = settings.googleReviews.items as Review[];
 
 function Stars({ value }: { value: number }) {
   return (
@@ -21,21 +18,9 @@ function Stars({ value }: { value: number }) {
   );
 }
 
-/** Reviews from the company's Google Business Profile. Renders nothing until reviews load, or if there are none. */
+/** Reviews copied from the Google Business Profile, edited in the CMS (Settings > Google reviews). Hidden when empty. */
 export function GoogleReviews() {
-  const [data, setData] = useState<Payload | null>(null);
-
-  useEffect(() => {
-    if (!endpoint.includes("/api/reviews")) return;
-    const controller = new AbortController();
-    fetch(endpoint, { signal: controller.signal, headers: { Accept: "application/json" } })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((json: Payload | null) => json && setData(json))
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
-
-  if (!data || data.reviews.length === 0) return null;
+  if (items.length === 0) return null;
 
   return (
     <section id="google-reviews" aria-labelledby="google-reviews-heading" className="bg-slate-50 py-16 lg:py-20">
@@ -47,41 +32,31 @@ export function GoogleReviews() {
               What people say on Google
             </h2>
           </div>
-          {data.rating !== null && (
+          {rating > 0 && (
             <div className="flex items-center gap-3">
-              <span className="font-display text-3xl font-extrabold text-charcoal">{data.rating.toFixed(1)}</span>
+              <span className="font-display text-3xl font-extrabold text-charcoal">{rating.toFixed(1)}</span>
               <div>
-                <Stars value={data.rating} />
-                <p className="text-xs text-slate-500">{data.count} Google reviews</p>
+                <Stars value={rating} />
+                {count > 0 && <p className="text-xs text-slate-500">{count} Google reviews</p>}
               </div>
             </div>
           )}
         </div>
 
         <ul className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {data.reviews.map((review, index) => (
+          {items.map((review, index) => (
             <li key={`${review.author}-${index}`} className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
               <div>
                 <Stars value={review.rating} />
-                <p className="mt-3 line-clamp-6 text-sm leading-relaxed text-slate-600">{review.text}</p>
+                <p className="mt-3 text-sm leading-relaxed text-slate-600">{review.text}</p>
               </div>
               <div className="mt-5 flex items-center gap-3 border-t border-slate-100 pt-4">
-                {review.photo ? (
-                  <img src={review.photo} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" className="h-10 w-10 rounded-full object-cover" />
-                ) : (
-                  <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-600">
-                    {review.author.charAt(0)}
-                  </span>
-                )}
+                <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-600">
+                  {review.author.charAt(0)}
+                </span>
                 <div className="min-w-0">
-                  {review.authorUrl ? (
-                    <a href={review.authorUrl} target="_blank" rel="noopener noreferrer" className="block truncate font-display text-sm font-bold text-charcoal hover:text-brand-ink">
-                      {review.author}
-                    </a>
-                  ) : (
-                    <span className="block truncate font-display text-sm font-bold text-charcoal">{review.author}</span>
-                  )}
-                  <span className="text-xs text-slate-500">{review.when}</span>
+                  <span className="block truncate font-display text-sm font-bold text-charcoal">{review.author}</span>
+                  {review.when && <span className="text-xs text-slate-500">{review.when}</span>}
                 </div>
               </div>
             </li>
@@ -90,10 +65,10 @@ export function GoogleReviews() {
 
         <p className="mt-6 text-xs text-slate-500">
           Reviews from Google
-          {data.mapsUrl && (
+          {profileUrl && (
             <>
               {" · "}
-              <a href={data.mapsUrl} target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-brand underline-offset-4">
+              <a href={profileUrl} target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-brand underline-offset-4">
                 See all reviews on Google Maps
               </a>
             </>

@@ -162,6 +162,25 @@ collections:
               - { label: Form endpoint (https), name: endpoint, widget: string, required: false, hint: "Web3Forms: https://api.web3forms.com/submit  ·  Formspree: https://formspree.io/f/xxxx" }
               - { label: Access key (Web3Forms only), name: accessKey, widget: string, required: false, hint: "Public key; not a secret." }
               - { label: Notification email, name: notifyEmail, widget: string }
+          - label: Google reviews
+            name: googleReviews
+            widget: object
+            hint: "Copy reviews from your Google profile. Leave the list empty to hide the section."
+            fields:
+              - { label: Google profile link, name: profileUrl, widget: string, required: false, hint: "Your Google Maps listing. Shown as 'See all reviews on Google Maps'." }
+              - { label: Average rating, name: rating, widget: number, value_type: float, min: 0, max: 5, hint: "As shown on Google, e.g. 4.8. Use 0 to hide it." }
+              - { label: Number of reviews, name: count, widget: number, value_type: int, min: 0, hint: "Total shown on Google, e.g. 25. Use 0 to hide it." }
+              - label: Reviews
+                name: items
+                widget: list
+                required: false
+                label_singular: Review
+                summary: "{{fields.author}} — {{fields.rating}} stars"
+                fields:
+                  - { label: Reviewer name, name: author, widget: string }
+                  - { label: Stars, name: rating, widget: number, value_type: int, min: 1, max: 5 }
+                  - { label: Review text, name: text, widget: text }
+                  - { label: When, name: when, widget: string, required: false, hint: "e.g. 2 months ago" }
           - label: Footer
             name: footer
             widget: object

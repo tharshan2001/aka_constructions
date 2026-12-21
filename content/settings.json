@@ -54,5 +54,11 @@
     "endpoint": "https://aka-api.broken-darkness-5424.workers.dev/api/quote",
     "accessKey": "",
     "notifyEmail": "info@akaconst.com"
+  },
+  "googleReviews": {
+    "profileUrl": "https://www.google.com/maps/place/AKA+Construction+(PVT+LTD)/data=!4m2!3m1!1s0x0:0xf3f5fce1395741e9",
+    "rating": 0,
+    "count": 0,
+    "items": []
   }
 }

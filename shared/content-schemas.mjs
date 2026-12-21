@@ -59,6 +59,15 @@ export const contentSchemas = {
       blurb: str,
       social: z.object({ facebook: optionalUrl, instagram: optionalUrl, linkedin: optionalUrl, youtube: optionalUrl }),
     }),
+    // Reviews copied from the Google Business Profile by the owner. The section is hidden while `items` is empty.
+    googleReviews: z.object({
+      profileUrl: optionalUrl,
+      rating: z.number().min(0).max(5),
+      count: z.number().int().min(0),
+      items: z.array(
+        z.object({ author: str, rating: z.number().int().min(1).max(5), text: str, when: z.string().default("") }),
+      ),
+    }),
     forms: z.object({
       endpoint: z.string().default("").refine((v) => v === "" || /^https:\/\//.test(v), "must be empty or an https:// URL"),
       accessKey: z.string().default(""),
