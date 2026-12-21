@@ -1,8 +1,7 @@
-name: Deploy to GitHub Pages
+name: Deploy to GitHub Pages (manual fallback)
 
+# Cloudflare Pages is the production host now (deploy-site.yml). This stays as a manual fallback only.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -50,6 +49,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
+      - name: Deploy to GitHub Pages (manual fallback)
         id: deployment
         uses: actions/deploy-pages@v4

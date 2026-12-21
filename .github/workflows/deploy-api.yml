@@ -1,0 +1,60 @@
+name: Deploy API (Cloudflare Worker)
+
+# Deploys backend/ to Cloudflare Workers when backend code (or the shared schemas it imports) changes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "shared/**"
+      - "content/services.json"
+      - ".github/workflows/deploy-api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy Worker
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: backend
+      - name: Deploy and sync secrets
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: backend
+          wranglerVersion: "4"
+          command: deploy
+          # Worker secrets are pushed from GitHub secrets; they never appear in the repo or logs.
+          secrets: |
+            MONGODB_URI
+            IP_SALT
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          IP_SALT: ${{ secrets.IP_SALT }}

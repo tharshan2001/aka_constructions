@@ -1,0 +1,5 @@
+# Changes to site code, workflows and the CMS config need a code-owner review.
+# Content edits (content/ and public/uploads/) are deliberately NOT listed, so editors can publish.
+*                      @tharshan2001
+/content/
+/public/uploads/

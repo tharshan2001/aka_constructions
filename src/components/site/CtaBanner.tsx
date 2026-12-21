@@ -2,6 +2,7 @@
 
 import { Icon } from "@/components/icons";
 import { useSite } from "@/components/site/SiteProvider";
+import { settings } from "@/lib/data/settings";
 
 export function CtaBanner() {
   const { openQuote } = useSite();
@@ -9,8 +10,8 @@ export function CtaBanner() {
   return (
     <section className="relative overflow-hidden border-t border-charcoal-border bg-charcoal-deep">
       <img
-        src="https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=1600&q=80"
-        alt="Architectural construction site"
+        src={settings.cta.image}
+        alt={settings.cta.imageAlt}
         className="absolute inset-0 h-full w-full object-cover opacity-20"
       />
       <div className="relative z-10 mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-4 py-12 sm:px-6 md:flex-row lg:px-8 lg:py-14">
@@ -20,10 +21,11 @@ export function CtaBanner() {
           </div>
           <div>
             <h2 className="font-display text-2xl font-extrabold text-white sm:text-3xl">
-              Ready to Build Something <span className="text-brand">Extraordinary</span> Together?
+              {settings.cta.headingPrefix}{" "}
+              <span className="text-brand">{settings.cta.headingHighlight}</span> {settings.cta.headingSuffix}
             </h2>
             <p className="mt-1 text-xs text-slate-300 sm:text-sm">
-              Let’s bring your vision to life with quality, integrity, and innovation.
+              {settings.cta.body}
             </p>
           </div>
         </div>
@@ -32,7 +34,7 @@ export function CtaBanner() {
           onClick={() => openQuote()}
           className="group inline-flex shrink-0 items-center gap-2 rounded bg-brand px-7 py-3.5 text-xs font-bold uppercase tracking-wider text-charcoal-deep shadow-lg transition-all hover:bg-brand-hover sm:text-sm"
         >
-          Get a Free Quote
+          {settings.cta.button}
           <Icon name="arrow-right" className="h-4 w-4 transition-transform group-hover:translate-x-1" />
         </button>
       </div>

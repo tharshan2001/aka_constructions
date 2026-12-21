@@ -1,0 +1,63 @@
+// Single source of truth for content shape. Used by the site build validator AND the backend API.
+import { z } from "zod";
+
+export const str = z.string().trim().min(1);
+export const url = z.string().min(1).refine((v) => /^(https?:\/\/|\/)/.test(v), "must be an http(s) URL or a /path");
+
+const list = (item) => z.object({ items: z.array(item).min(1) });
+
+export const contentSchemas = {
+  projects: list(
+    z.object({
+      id: z.number().int().positive(),
+      title: str, category: str, location: str, area: str, timeline: str, year: str,
+      image: url, description: str,
+      gallery: z.array(url).optional(),
+    }),
+  ).refine((v) => new Set(v.items.map((p) => p.id)).size === v.items.length, {
+    message: "duplicate project id(s): every project needs a unique ID",
+    path: ["items"],
+  }),
+  services: list(
+    z.object({
+      title: str, description: str,
+      icon: z.enum(["building", "home", "factory", "renovation", "design", "shield"]),
+    }),
+  ),
+  testimonials: list(z.object({ quote: str, name: str, role: str, avatar: url })),
+  stats: list(
+    z.object({
+      target: z.number().nonnegative(), suffix: z.string().optional(), label: str,
+      icon: z.enum(["building", "office", "smile", "team", "check"]),
+    }),
+  ),
+  process: list(
+    z.object({
+      title: str, description: str,
+      icon: z.enum(["chat", "pencil", "clipboard", "building", "key"]),
+    }),
+  ),
+  settings: z.object({
+    company: z.object({
+      name: str, tagline: str, address: z.array(str).min(1), phone: str, phoneHref: z.string().startsWith("tel:"),
+      email: z.string().email(), hours: str, copyright: str,
+    }),
+    seo: z.object({ title: str, description: str }),
+    hero: z.object({ eyebrow: str, titleLine1: str, titleLine2: str, body: str, poster: url }),
+    about: z.object({
+      eyebrow: str, headingLine1: str, headingLine2Prefix: str, headingLine2Highlight: str,
+      body: str, image: url, imageAlt: str,
+    }),
+    cta: z.object({
+      headingPrefix: str, headingHighlight: str, headingSuffix: str, body: str, button: str,
+      image: url, imageAlt: str,
+    }),
+    footer: z.object({ blurb: str }),
+    forms: z.object({
+      endpoint: z.string().default("").refine((v) => v === "" || /^https:\/\//.test(v), "must be empty or an https:// URL"),
+      accessKey: z.string().default(""),
+      notifyEmail: z.string().email(),
+    }),
+  }),
+};
+

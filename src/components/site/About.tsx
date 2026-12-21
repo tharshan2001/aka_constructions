@@ -1,5 +1,6 @@
 import { Icon } from "@/components/icons";
 import type { IconName } from "@/components/icons";
+import { settings } from "@/lib/data/settings";
 
 const pillars: { lines: string[]; icon: IconName }[] = [
   { lines: ["Quality", "Construction"], icon: "check" },
@@ -16,25 +17,24 @@ export function About() {
           <div className="lg:col-span-6">
             <div className="relative overflow-hidden rounded-2xl shadow-xl">
               <img
-                src="https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=1000&q=85"
-                alt="Construction engineers in orange hard hats reviewing plans on site"
+                src={settings.about.image}
+                alt={settings.about.imageAlt}
                 className="h-[360px] w-full object-cover sm:h-[420px]"
               />
             </div>
           </div>
           <div className="lg:col-span-6">
             <p className="mb-2.5 font-display text-xs font-bold uppercase tracking-[0.2em] text-brand-ink">
-              About BuildCraft
+              {settings.about.eyebrow}
             </p>
             <h2 className="font-display text-3xl font-extrabold leading-tight text-charcoal sm:text-4xl">
-              Built on Trust.
+              {settings.about.headingLine1}
               <br />
-              Driven by <span className="text-brand-ink">Excellence.</span>
+              {settings.about.headingLine2Prefix}{" "}
+              <span className="text-brand-ink">{settings.about.headingLine2Highlight}</span>
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-slate-600 sm:text-base">
-              At BuildCraft Constructions, we blend innovation, expertise, and integrity to deliver
-              exceptional results. Our mission is to build structures that stand the test of time and
-              relationships that last a lifetime.
+              {settings.about.body}
             </p>
             <div className="mt-8 grid grid-cols-2 gap-5 border-t border-slate-100 pt-6 sm:grid-cols-4">
               {pillars.map((pillar) => (

@@ -1,0 +1,45 @@
+export type Lead = {
+  name: string;
+  phone: string;
+  service: string;
+  interest: string;
+  source: string;
+  /** Salted hash of the visitor IP. The raw IP is never stored. */
+  ipHash: string;
+  status: "new" | "contacted" | "closed";
+  createdAt: Date;
+};
+
+export type ContentDoc = {
+  name: string;
+  data: unknown;
+  updatedAt: Date;
+  updatedBy: string;
+};
+
+/**
+ * Everything the API needs from a database. The Worker only talks to this interface, so the
+ * backend can be swapped (Mongo -> D1) without touching routes. See docs/backend-plan.md R1/R14.
+ */
+export interface Store {
+  ping(): Promise<void>;
+  ensureIndexes(): Promise<void>;
+  addLead(lead: Lead): Promise<void>;
+  listLeads(limit: number): Promise<Lead[]>;
+  countRecentLeads(ipHash: string, since: Date): Promise<number>;
+  hasRecentLead(phone: string, since: Date): Promise<boolean>;
+  getContent(name: string): Promise<ContentDoc | null>;
+  /** Optimistic lock: fails with ConflictError if expectedUpdatedAt no longer matches. Keeps a revision. */
+  putContent(name: string, data: unknown, by: string, expectedUpdatedAt: Date | null): Promise<ContentDoc>;
+  listRevisions(name: string, limit: number): Promise<ContentDoc[]>;
+  /** Round-trip timings for the go/no-go spike (docs/backend-plan.md section 5). */
+  spike(): Promise<Record<string, number>>;
+  close(): Promise<void>;
+}
+
+export class ConflictError extends Error {
+  constructor(name: string) {
+    super(`Content "${name}" was changed by someone else. Reload and try again.`);
+    this.name = "ConflictError";
+  }
+}
