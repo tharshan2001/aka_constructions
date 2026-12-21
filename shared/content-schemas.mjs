@@ -57,7 +57,9 @@ export const contentSchemas = {
     }),
     footer: z.object({
       blurb: str,
-      social: z.object({ facebook: optionalUrl, instagram: optionalUrl, linkedin: optionalUrl, youtube: optionalUrl }),
+      // `.default(...)` keeps content saved before these fields existed valid (for example a database copy).
+      social: z.object({ facebook: optionalUrl, instagram: optionalUrl, linkedin: optionalUrl, youtube: optionalUrl })
+        .default({ facebook: "", instagram: "", linkedin: "", youtube: "" }),
     }),
     // Reviews copied from the Google Business Profile by the owner. The section is hidden while `items` is empty.
     googleReviews: z.object({
@@ -67,7 +69,7 @@ export const contentSchemas = {
       items: z.array(
         z.object({ author: str, rating: z.number().int().min(1).max(5), text: str, when: z.string().default("") }),
       ),
-    }),
+    }).default({ profileUrl: "", rating: 0, count: 0, items: [] }),
     forms: z.object({
       endpoint: z.string().default("").refine((v) => v === "" || /^https:\/\//.test(v), "must be empty or an https:// URL"),
       accessKey: z.string().default(""),

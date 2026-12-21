@@ -14,7 +14,7 @@ site owner has added to the repository. Not working? Ask the owner to check your
 |---|---|
 | **Site Content → Projects** | Project cards and each project's own page (photo, facts, description, gallery) |
 | **Site Content → Services / Testimonials / Stats Strip / Process Steps** | Those sections of the home page |
-| **Page Text & Settings → Settings** | Company address, phone, email, hours, search-engine title, Hero / About / banner text, contact form, footer text |
+| **Page Text & Settings → Settings** | Company address, phone, email, hours, search-engine title, Hero / About / banner text, contact form, footer text and social links, Google reviews (see [google-reviews.md](google-reviews.md)) |
 
 ## Make a change
 1. Open the item, edit it, and click **Save**. This creates a **Draft**.
