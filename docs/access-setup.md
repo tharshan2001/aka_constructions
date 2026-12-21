@@ -4,6 +4,9 @@ The dashboard at `/manage` has no password screen of its own. **Cloudflare Acces
 editors to prove who they are, then attaches a signed token (a JWT) to every request. The Worker checks that
 token again on every `/api/admin/*` call, so a mistake in Access settings still cannot expose the data.
 
+> For this site's real addresses (`admin.akabuilders.lk`), use the ready-made checklist in
+> [access-akabuilders.md](access-akabuilders.md). This page explains the reasons and troubleshooting.
+
 > Written from Cloudflare's documentation as I know it. Menu names change from time to time, so treat button
 > labels as a guide and check them against what you see. Nothing here has been run against a real Cloudflare
 > account yet; do the verification steps at the end and fix this page where reality differs.
