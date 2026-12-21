@@ -1,6 +1,6 @@
 # BuildCraft Constructions
 
-Marketing website for BuildCraft Constructions, built with the Next.js App Router, React 19, TypeScript, Tailwind CSS, and Three.js. The centerpiece is a procedural 3D build sequence that plays automatically and loops while remaining scrubbable and inspectable.
+Marketing website for BuildCraft Constructions, built with the Next.js App Router, React 19, TypeScript, and Tailwind CSS. The centerpiece is a scroll-driven construction timelapse of one house, from empty plot to finished home.
 
 ## Demo
 
@@ -10,10 +10,7 @@ Live static demo: [https://tharshan2001.github.io/aka_constructions/](https://th
 
 - Responsive landing page with hero, stats, services, projects, about, process, testimonials, CTA, and footer sections.
 - Muted, autoplaying, looping hero background video with a CSS fallback if the remote video fails.
-- Procedural WebGL construction sequence: excavation, foundation, structure, slabs, core, facade, rooftop plant, and crane demobilization.
-- Playback controls, scrubbing, speed, wireframe, auto-orbit, camera presets, progress metrics, and phase callouts.
-- Graceful fallback when WebGL is unavailable: controls and metrics remain usable.
-- Small GraphQL-style API route that returns the build sequence payload with a built-in sample fallback.
+- Scroll-driven construction timelapse: eleven stages (empty land to completion) in three views (front, three-quarter, aerial), with a Play button and stage dots. Frames are pre-rendered, computer-generated visualisations, not site footage.
 - Reduced-motion CSS and visible keyboard focus styles.
 
 ## Tech stack
@@ -22,7 +19,6 @@ Live static demo: [https://tharshan2001.github.io/aka_constructions/](https://th
 - React 19.3.1
 - TypeScript 5
 - Tailwind CSS 3.4
-- Three.js 0.187
 - ESLint 10
 - Playwright 1.66 (development dependency)
 
@@ -66,59 +62,23 @@ The `dev` and `build` scripts intentionally pass `--webpack`. The Turbopack nati
 ```text
 src/
   app/
-    api/graphql/route.ts   # Build sequence API endpoint
     globals.css            # Tailwind layers and global styles
     layout.tsx             # Root layout, fonts, metadata
     page.tsx               # Landing page composition
   components/
     build-sequence/
-      BuildSequence.tsx    # React UI, playback state, controls, metrics
-      buildScene.ts        # Imperative Three.js scene and renderer API
+      HouseTimelapse.tsx   # Scroll-driven timelapse section (pinned frames, views, play)
     site/                  # Hero, Header, Services, Projects, etc.
     icons.tsx              # Local icon set
   lib/
     data/                  # Static content for all site sections
-    graphql/               # Query string and response normalization
 public/                    # Static assets
 ui-shots/                  # Local UI verification artifacts (gitignored)
 ```
 
-## Build sequence
+## Build timelapse
 
-`BuildSequence.tsx` owns the user interface and playback state. `buildScene.ts` owns the Three.js renderer and exposes an imperative API used by React:
-
-```ts
-type BuildSceneApi = {
-  update(progress: number, now: number, autoOrbit: boolean): void;
-  resize(): void;
-  setWireframe(enabled: boolean): void;
-  setCameraPreset(preset: "iso" | "front" | "top" | "street"): void;
-  dispose(): void;
-};
-```
-
-Playback advances automatically on load and wraps back to `0` after `100`. Scrubbing, step buttons, reset, camera presets, wireframe, and auto-orbit update the same scene without recreating it.
-
-Only the pure procedural sequence is rendered on the page. The GraphQL layer remains available for data-driven consumers.
-
-## GraphQL endpoint
-
-`POST /api/graphql` accepts a query containing `buildingBuildSequence` and optional `variables.projectId`.
-
-Example:
-
-```bash
-curl -X POST http://localhost:3000/api/graphql \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "query": "query BuildingBuildSequence($projectId: ID!) { buildingBuildSequence(projectId: $projectId) { projectId projectName phases { step key title duration rangeStart rangeEnd primarySystem crew status milestone summary callouts } } }",
-    "variables": { "projectId": "bc-tower-01" }
-  }'
-```
-
-The route currently returns the bundled sample sequence from `src/lib/data/build-sequence.ts`. A supplied `projectId` is echoed back with a sample label.
-
-The rendered page uses the local data directly and does not call this endpoint on load. The GitHub Pages build is static and does not export the route.
+`HouseTimelapse.tsx` pins a frame stage while the page scrolls. Frames live in `public/house/{front,orbit,aerial}_NN.webp` (NN = 00 to 10). Two neighbouring frames cross-fade by scroll position. Image paths use `NEXT_PUBLIC_BASE_PATH`, which `next.config.ts` sets for the GitHub Pages build.
 
 ## Media
 

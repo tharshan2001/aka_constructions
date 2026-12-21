@@ -13,6 +13,9 @@ const pagesConfig: NextConfig = {
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  env: {
+    NEXT_PUBLIC_BASE_PATH: process.env.GITHUB_PAGES === "true" ? `/${repository}` : "",
+  },
   ...(process.env.GITHUB_PAGES === "true" ? pagesConfig : {}),
 };
 

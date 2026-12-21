@@ -1,4 +1,4 @@
-import { BuildSequence } from "@/components/build-sequence/BuildSequence";
+import { HouseTimelapse } from "@/components/build-sequence/HouseTimelapse";
 import { About } from "@/components/site/About";
 import { CtaBanner } from "@/components/site/CtaBanner";
 import { Footer } from "@/components/site/Footer";
@@ -19,7 +19,7 @@ export default function Home() {
         <main>
           <Hero />
           <StatsStrip />
-          <BuildSequence variant="pure" />
+          <HouseTimelapse />
           <Services />
           <Projects />
           <About />

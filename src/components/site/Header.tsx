@@ -10,7 +10,7 @@ const navLinks = [
   { href: "#about", label: "About Us" },
   { href: "#services", label: "Services" },
   { href: "#projects", label: "Projects" },
-  { href: "#build-sequence", label: "Build Sequence" },
+  { href: "#build-sequence", label: "Build Timelapse" },
   { href: "#process", label: "Our Process" },
   { href: "#testimonials", label: "Testimonials" },
   { href: "#footer", label: "Contact" },
