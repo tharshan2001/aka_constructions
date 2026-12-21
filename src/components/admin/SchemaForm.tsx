@@ -1,7 +1,8 @@
 "use client";
 
-import { useId } from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { useId, useState } from "react";
+import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -130,11 +131,18 @@ function EnumField({ schema, value, onChange, path, label, errors }: Props) {
   );
 }
 
+const WIDE_KEYS = /image|avatar|poster|url|link|endpoint|email|name$|title$/i;
+
+/** Short fields share a row; long text, links, nested groups and lists take the full width. */
+function wide(key: string, schema: JsonSchema) {
+  return schema.type === "object" || schema.type === "array" || LONG_TEXT.test(key) || (schema.type === "string" && WIDE_KEYS.test(key));
+}
+
 function ObjectField({ schema, value, onChange, path, label, errors }: Props) {
   const current = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const fields = Object.entries(schema.properties ?? {}).map(([key, child]) => (
+    <div key={key} className={wide(key, child) ? "sm:col-span-2" : undefined}>
     <SchemaForm
-      key={key}
       schema={child}
       value={current[key]}
       path={path ? `${path}.${key}` : key}
@@ -142,11 +150,12 @@ function ObjectField({ schema, value, onChange, path, label, errors }: Props) {
       errors={errors}
       onChange={(next) => onChange({ ...current, [key]: next })}
     />
+    </div>
   ));
   // The root object has no frame; nested objects get a labelled group.
-  if (!path || !label) return <div className="grid gap-5">{fields}</div>;
+  if (!path || !label) return <div className="grid gap-5 sm:grid-cols-2">{fields}</div>;
   return (
-    <fieldset className="grid gap-4 rounded-lg border p-4">
+    <fieldset className="grid gap-5 rounded-lg border p-4 sm:grid-cols-2">
       <legend className="px-1 text-sm font-semibold">{label}</legend>
       {fields}
     </fieldset>
@@ -167,9 +176,11 @@ function ArrayField({ schema, value, onChange, path, label, errors }: Props) {
   };
   const minItems = schema.minItems ?? 0;
 
+  // The top-level list is the whole page, so it needs no frame; nested lists keep theirs.
+  const top = !path.includes(".");
   return (
-    <fieldset className="grid gap-3 rounded-lg border p-4">
-      <legend className="px-1 text-sm font-semibold">
+    <fieldset className={top ? "grid gap-3" : "grid gap-3 rounded-lg border p-4"}>
+      <legend className={top ? "mb-1 text-sm font-semibold" : "px-1 text-sm font-semibold"}>
         {label} <span className="font-normal text-muted-foreground">({items.length})</span>
       </legend>
       {errors[path] && (
@@ -178,44 +189,103 @@ function ArrayField({ schema, value, onChange, path, label, errors }: Props) {
         </p>
       )}
       {items.map((item, index) => (
-        <div key={index} className="grid gap-3 rounded-md bg-secondary/50 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-medium">
-              {humanize(singular)} {index + 1}
-            </span>
-            <div className="flex gap-1">
-              <Button type="button" variant="ghost" size="icon" aria-label={`Move ${singular} ${index + 1} up`} disabled={index === 0} onClick={() => move(index, index - 1)}>
-                <ArrowUp />
-              </Button>
-              <Button type="button" variant="ghost" size="icon" aria-label={`Move ${singular} ${index + 1} down`} disabled={index === items.length - 1} onClick={() => move(index, index + 1)}>
-                <ArrowDown />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={`Remove ${singular} ${index + 1}`}
-                disabled={items.length <= minItems}
-                onClick={() => onChange(items.filter((_, i) => i !== index))}
-              >
-                <Trash2 />
-              </Button>
-            </div>
-          </div>
-          <SchemaForm
-            schema={itemSchema}
-            value={item}
-            path={`${path}.${index}`}
-            label={simple ? `${humanize(singular)} ${index + 1}` : ""}
-            quietLabel={simple}
-            errors={errors}
-            onChange={(next) => onChange(items.map((existing, i) => (i === index ? next : existing)))}
-          />
-        </div>
+        <ArrayItem
+          key={index}
+          index={index}
+          count={items.length}
+          singular={singular}
+          item={item}
+          itemSchema={itemSchema}
+          simple={simple}
+          path={`${path}.${index}`}
+          errors={errors}
+          canRemove={items.length > minItems}
+          startOpen={simple || items.length <= 3}
+          onMove={(to) => move(index, to)}
+          onRemove={() => onChange(items.filter((_, i) => i !== index))}
+          onChange={(next) => onChange(items.map((existing, i) => (i === index ? next : existing)))}
+        />
       ))}
       <Button type="button" variant="outline" className="justify-self-start" onClick={() => onChange([...items, withNextId(blank(itemSchema), items)])}>
         <Plus /> Add {singular}
       </Button>
     </fieldset>
+  );
+}
+
+const SUMMARY_KEYS = ["title", "name", "label", "quote"];
+
+/** A one-line name for a list entry, so a collapsed card still says what it is. */
+function summary(item: unknown): string {
+  if (item && typeof item === "object") {
+    for (const key of SUMMARY_KEYS) {
+      const v = (item as Record<string, unknown>)[key];
+      if (typeof v === "string" && v.trim()) return v.length > 60 ? `${v.slice(0, 60)}...` : v;
+    }
+  }
+  return "";
+}
+
+type ItemProps = {
+  index: number;
+  count: number;
+  singular: string;
+  item: unknown;
+  itemSchema: JsonSchema;
+  simple: boolean;
+  path: string;
+  errors: Errors;
+  canRemove: boolean;
+  startOpen: boolean;
+  onMove: (to: number) => void;
+  onRemove: () => void;
+  onChange: (next: unknown) => void;
+};
+
+function ArrayItem({ index, count, singular, item, itemSchema, simple, path, errors, canRemove, startOpen, onMove, onRemove, onChange }: ItemProps) {
+  const [open, setOpen] = useState(startOpen);
+  // A field error inside a collapsed card must not stay hidden.
+  const hasError = Object.keys(errors).some((key) => key === path || key.startsWith(`${path}.`));
+  const expanded = open || hasError;
+  const name = summary(item);
+  return (
+    <Collapsible open={expanded} onOpenChange={setOpen} className="rounded-md border bg-secondary/40">
+      <div className="flex items-center justify-between gap-2 p-2 pl-3">
+        {simple ? (
+          <span className="text-sm font-medium">
+            {humanize(singular)} {index + 1}
+          </span>
+        ) : (
+          <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 text-left text-sm font-medium hover:text-primary" aria-label={`${expanded ? "Collapse" : "Expand"} ${singular} ${index + 1}`}>
+            <ChevronRight className={`size-4 shrink-0 transition-transform ${expanded ? "rotate-90" : ""}`} aria-hidden="true" />
+            <span className="shrink-0 text-muted-foreground">#{index + 1}</span>
+            <span className="truncate">{name || humanize(singular)}</span>
+            {hasError && <span className="shrink-0 rounded bg-destructive px-1.5 text-xs text-destructive-foreground">Needs attention</span>}
+          </CollapsibleTrigger>
+        )}
+        <div className="flex shrink-0 gap-1">
+          <Button type="button" variant="ghost" size="icon" aria-label={`Move ${singular} ${index + 1} up`} disabled={index === 0} onClick={() => onMove(index - 1)}>
+            <ArrowUp />
+          </Button>
+          <Button type="button" variant="ghost" size="icon" aria-label={`Move ${singular} ${index + 1} down`} disabled={index === count - 1} onClick={() => onMove(index + 1)}>
+            <ArrowDown />
+          </Button>
+          <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${singular} ${index + 1}`} disabled={!canRemove} onClick={onRemove}>
+            <Trash2 />
+          </Button>
+        </div>
+      </div>
+      <CollapsibleContent className="border-t p-3">
+        <SchemaForm
+          schema={itemSchema}
+          value={item}
+          path={path}
+          label={simple ? `${humanize(singular)} ${index + 1}` : ""}
+          quietLabel={simple}
+          errors={errors}
+          onChange={onChange}
+        />
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

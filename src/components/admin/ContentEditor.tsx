@@ -6,9 +6,12 @@ import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageHeader } from "./PageHeader";
 import { SchemaForm, humanize } from "./SchemaForm";
+import { SECTIONS } from "./nav";
 import { api, ApiError, type ContentDoc, type Revision } from "@/lib/admin-api";
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "never");
@@ -95,50 +98,73 @@ export function ContentEditor({ name }: { name: string }) {
   if (!doc) return <Skeleton className="h-96 w-full" aria-label="Loading" />;
 
   const errorCount = Object.keys(errors).length;
+  const section = SECTIONS.find((x) => x.name === name);
 
   return (
-    <div className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <PageHeader title={section?.title ?? humanize(name)} description={section?.description}>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Badge variant={doc.source === "database" ? "default" : "secondary"}>{doc.source === "database" ? "Edited" : "Original"}</Badge>
-          Last saved {when(doc.updatedAt)}
-          {doc.updatedBy ? ` by ${doc.updatedBy}` : ""}
+          <span>
+            Saved {when(doc.updatedAt)}
+            {doc.updatedBy ? ` by ${doc.updatedBy}` : ""}
+          </span>
         </div>
-        <div className="flex gap-2">
-          <History_ name={name} current={doc.updatedAt} onRestored={load} disabled={dirty} />
-          <Button onClick={save} disabled={!dirty || saving}>
-            {saving ? <Loader2 className="animate-spin" /> : <Save />} {saving ? "Saving" : "Save changes"}
-          </Button>
-        </div>
+      </PageHeader>
+
+      <div className="grid gap-5">
+        {conflict && (
+          <Alert variant="destructive">
+            <AlertTitle>Someone else saved this section first</AlertTitle>
+            <AlertDescription className="grid gap-3">
+              Your edits were not saved, so nothing was overwritten. Reload to see their version, then re-apply your changes.
+              <Button variant="outline" className="justify-self-start text-foreground" onClick={load}>
+                Reload latest
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+        {errorCount > 0 && (
+          <Alert variant="destructive">
+            <AlertTitle>Fix {errorCount} field(s) before saving</AlertTitle>
+            <AlertDescription>
+              <ul className="list-disc pl-5">
+                {Object.entries(errors).slice(0, 6).map(([path, message]) => (
+                  <li key={path}>
+                    {path.split(".").map((p) => (/^\d+$/.test(p) ? `#${Number(p) + 1}` : p === "items" ? humanize(name) : humanize(p))).join(" › ")}: {message}
+                  </li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <Card>
+          <CardContent className="pt-6">
+            <SchemaForm schema={doc.schema} value={draft} onChange={setDraft} path="" label={humanize(name)} errors={errors} />
+          </CardContent>
+        </Card>
       </div>
 
-      {conflict && (
-        <Alert variant="destructive">
-          <AlertTitle>Someone else saved this section first</AlertTitle>
-          <AlertDescription className="grid gap-3">
-            Your edits were not saved, so nothing was overwritten. Reload to see their version, then re-apply your changes.
-            <Button variant="outline" className="justify-self-start text-foreground" onClick={load}>
-              Reload latest
+      {/* Stays in view while scrolling a long form. */}
+      <div className="sticky bottom-4 z-10 mt-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background/95 px-4 py-3 shadow-lg backdrop-blur">
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {saving ? "Saving..." : dirty ? "You have unsaved changes." : "All changes saved."}
+          </p>
+          <div className="flex gap-2">
+            {dirty && (
+              <Button variant="ghost" onClick={() => { setDraft(doc.data); setErrors({}); }} disabled={saving}>
+                Discard
+              </Button>
+            )}
+            <History_ name={name} current={doc.updatedAt} onRestored={load} disabled={dirty} />
+            <Button onClick={save} disabled={!dirty || saving}>
+              {saving ? <Loader2 className="animate-spin" /> : <Save />} {saving ? "Saving" : "Save changes"}
             </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-      {errorCount > 0 && (
-        <Alert variant="destructive">
-          <AlertTitle>Fix {errorCount} field(s) before saving</AlertTitle>
-          <AlertDescription>
-            <ul className="list-disc pl-5">
-              {Object.entries(errors).slice(0, 6).map(([path, message]) => (
-                <li key={path}>
-                  {path.split(".").map((p) => (/^\d+$/.test(p) ? `#${Number(p) + 1}` : p === "items" ? humanize(name) : humanize(p))).join(" › ")}: {message}
-                </li>
-              ))}
-            </ul>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <SchemaForm schema={doc.schema} value={draft} onChange={setDraft} path="" label={humanize(name)} errors={errors} />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "./PageHeader";
 import { api, ApiError } from "@/lib/admin-api";
 
 export function PublishPanel() {
@@ -38,9 +39,11 @@ export function PublishPanel() {
   }
 
   return (
+    <div>
+    <PageHeader title="Publish" description="Put your saved changes on the public website." />
     <Card className="max-w-xl">
       <CardHeader>
-        <CardTitle>Publish to the website</CardTitle>
+        <CardTitle className="text-base">Publish to the website</CardTitle>
         <CardDescription>
           Saving only stores your changes. Publish rebuilds the public site from everything you saved. Content is checked again during the build, so a
           bad edit cannot break the live site.
@@ -63,5 +66,6 @@ export function PublishPanel() {
         </Button>
       </CardFooter>
     </Card>
+    </div>
   );
 }
