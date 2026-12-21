@@ -1,6 +1,5 @@
 # Changes to site code, workflows and the CMS config need a code-owner review.
 # Content edits (content/ and public/uploads/) are deliberately NOT listed, so editors can publish.
-# TODO: replace @OWNER with the GitHub user or team that maintains the site.
-*                      @OWNER
+*                      @tharshan2001
 /content/
 /public/uploads/

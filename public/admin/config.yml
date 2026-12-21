@@ -5,7 +5,7 @@
 #   base_url  -> the URL of your OAuth proxy (needed for GitHub login on a static site)
 backend:
   name: github
-  repo: TODO-github-owner/aka_constructions # TODO
+  repo: tharshan2001/aka_constructions
   branch: main
   base_url: https://TODO-oauth-proxy.example.workers.dev # TODO
   auth_endpoint: auth
