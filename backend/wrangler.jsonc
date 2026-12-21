@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aka-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-01",
+  // Needed by the MongoDB driver (node:net, node:tls). Harmless on newer dates.
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // Daily keep-alive so the free Atlas cluster is never idle (see docs/backend-plan.md R3).
+  "triggers": { "crons": ["0 3 * * *"] },
+  "vars": {
+    // Comma-separated origins allowed to call the API from a browser. Add your custom domain here once it exists.
+    "ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:3100,https://aka-construction.pages.dev"
+  }
+  // Secrets (never put these here): MONGODB_URI, IP_SALT, SPIKE_KEY, TURNSTILE_SECRET
+  // Set with: npx wrangler secret put MONGODB_URI
+}

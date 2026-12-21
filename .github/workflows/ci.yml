@@ -1,0 +1,93 @@
+name: CI
+
+# Runs on every pull request (including the draft PRs the CMS opens) and is reused by the deploy
+# workflows, so nothing reaches production without passing the same checks.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  site:
+    name: Site (content, types, lint, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Validate content and uploads
+        run: npm run validate:content
+      - name: Type-check
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npx eslint src scripts shared
+      - name: Build static site (Cloudflare Pages target)
+        run: npm run build:cloudflare
+      - name: Check security headers file shipped
+        run: test -f out/_headers
+
+  backend:
+    name: Backend (types, tests, bundle)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+      # The root install provides zod for the shared schemas the Worker imports.
+      - run: npm ci
+      - run: npm ci
+        working-directory: backend
+      - name: Type-check
+        run: npm run typecheck
+        working-directory: backend
+      - name: Tests (memory store + real MongoDB)
+        run: npm test
+        working-directory: backend
+        env:
+          MONGODB_TEST_URI: mongodb://127.0.0.1:27017
+      - name: Bundle the Worker (dry run, no deploy, no secrets)
+        run: npx wrangler deploy --dry-run --outdir dist
+        working-directory: backend
+        env:
+          WRANGLER_SEND_METRICS: "false"
+
+  audit:
+    name: Dependency audit (report only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: backend

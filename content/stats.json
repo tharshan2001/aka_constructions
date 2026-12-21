@@ -1,0 +1,34 @@
+{
+  "items": [
+    {
+      "target": 15,
+      "suffix": "+",
+      "label": "Years of Experience",
+      "icon": "building"
+    },
+    {
+      "target": 250,
+      "suffix": "+",
+      "label": "Projects Completed",
+      "icon": "office"
+    },
+    {
+      "target": 120,
+      "suffix": "+",
+      "label": "Happy Clients",
+      "icon": "smile"
+    },
+    {
+      "target": 300,
+      "suffix": "+",
+      "label": "Skilled Professionals",
+      "icon": "team"
+    },
+    {
+      "target": 98,
+      "suffix": "%",
+      "label": "On-Time Project Delivery",
+      "icon": "check"
+    }
+  ]
+}

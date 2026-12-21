@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import { settings } from "@/lib/data/settings";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -15,9 +16,8 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "BuildCraft CONSTRUCTIONS | We Build Dreams.",
-  description:
-    "BuildCraft Constructions delivers innovative, reliable, and sustainable construction solutions for residential, commercial, and industrial projects.",
+  title: settings.seo.title,
+  description: settings.seo.description,
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

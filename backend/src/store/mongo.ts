@@ -1,0 +1,112 @@
+import { MongoClient, type Collection, type Db, type MongoClientOptions } from "mongodb";
+import { ensureIndexes } from "./indexes.mjs";
+import { ConflictError, type ContentDoc, type Lead, type Store } from "./types";
+
+type ContentRow = { _id: string; data: unknown; updatedAt: Date; updatedBy: string };
+type RevisionRow = { name: string; data: unknown; updatedAt: Date; updatedBy: string; savedAt: Date };
+
+export class MongoStore implements Store {
+  private client: MongoClient;
+  private db: Db | null = null;
+
+  constructor(uri: string, private dbName = "aka") {
+    // One connection per request: Workers cannot reuse sockets across requests (R1).
+    this.client = new MongoClient(uri, {
+      maxPoolSize: 1,
+      minPoolSize: 0,
+      serverSelectionTimeoutMS: 5000,
+      connectTimeoutMS: 5000,
+      socketTimeoutMS: 8000,
+      // The driver's option type pulls in Node TLS fields that workers-types does not model.
+    } as unknown as MongoClientOptions);
+  }
+
+  private async database() {
+    if (!this.db) {
+      await this.client.connect();
+      this.db = this.client.db(this.dbName);
+    }
+    return this.db;
+  }
+  private async leads(): Promise<Collection<Lead>> {
+    return (await this.database()).collection<Lead>("leads");
+  }
+  private async contentCol(): Promise<Collection<ContentRow>> {
+    return (await this.database()).collection<ContentRow>("content");
+  }
+  private async revisionCol(): Promise<Collection<RevisionRow>> {
+    return (await this.database()).collection<RevisionRow>("revisions");
+  }
+
+  async ping() {
+    await (await this.database()).command({ ping: 1 });
+  }
+
+  async ensureIndexes() {
+    await ensureIndexes(await this.database());
+  }
+
+  async addLead(lead: Lead) {
+    await (await this.leads()).insertOne({ ...lead });
+  }
+  async listLeads(limit: number) {
+    return (await this.leads()).find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(limit).toArray() as Promise<Lead[]>;
+  }
+  async countRecentLeads(ipHash: string, since: Date) {
+    return (await this.leads()).countDocuments({ ipHash, createdAt: { $gte: since } });
+  }
+  async hasRecentLead(phone: string, since: Date) {
+    return !!(await (await this.leads()).findOne({ phone, createdAt: { $gte: since } }, { projection: { _id: 1 } }));
+  }
+
+  async getContent(name: string): Promise<ContentDoc | null> {
+    const row = await (await this.contentCol()).findOne({ _id: name });
+    return row ? { name, data: row.data, updatedAt: row.updatedAt, updatedBy: row.updatedBy } : null;
+  }
+
+  async putContent(name: string, data: unknown, by: string, expected: Date | null): Promise<ContentDoc> {
+    const col = await this.contentCol();
+    const current = await col.findOne({ _id: name });
+    if (current) {
+      if (!expected || current.updatedAt.getTime() !== expected.getTime()) throw new ConflictError(name);
+      await (await this.revisionCol()).insertOne({
+        name, data: current.data, updatedAt: current.updatedAt, updatedBy: current.updatedBy, savedAt: new Date(),
+      });
+    } else if (expected) {
+      throw new ConflictError(name);
+    }
+    const updatedAt = new Date(Math.max(Date.now(), (current?.updatedAt.getTime() ?? 0) + 1));
+    // The filter pins the previous updatedAt, so two simultaneous saves cannot both win.
+    const result = await col.updateOne(
+      current ? { _id: name, updatedAt: current.updatedAt } : { _id: name },
+      { $set: { data, updatedAt, updatedBy: by } },
+      { upsert: !current },
+    );
+    if (current && result.matchedCount === 0) throw new ConflictError(name);
+    return { name, data, updatedAt, updatedBy: by };
+  }
+
+  async listRevisions(name: string, limit: number): Promise<ContentDoc[]> {
+    const rows = await (await this.revisionCol()).find({ name }).sort({ savedAt: -1 }).limit(limit).toArray();
+    return rows.map((r) => ({ name, data: r.data, updatedAt: r.updatedAt, updatedBy: r.updatedBy }));
+  }
+
+  async spike() {
+    const t0 = performance.now();
+    const db = await this.database();
+    const t1 = performance.now();
+    await db.command({ ping: 1 });
+    const t2 = performance.now();
+    const col = db.collection("_spike");
+    const { insertedId } = await col.insertOne({ at: new Date() });
+    const t3 = performance.now();
+    await col.findOne({ _id: insertedId });
+    await col.deleteOne({ _id: insertedId });
+    const t4 = performance.now();
+    return { connectMs: t1 - t0, pingMs: t2 - t1, writeMs: t3 - t2, readDeleteMs: t4 - t3 };
+  }
+
+  async close() {
+    await this.client.close().catch(() => {});
+  }
+}

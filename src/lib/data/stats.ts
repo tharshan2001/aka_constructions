@@ -1,3 +1,5 @@
+import raw from "../../../content/stats.json";
+
 export type Stat = {
   target: number;
   suffix: string;
@@ -5,10 +7,5 @@ export type Stat = {
   icon: "building" | "office" | "smile" | "team" | "check";
 };
 
-export const stats: Stat[] = [
-  { target: 15, suffix: "+", label: "Years of Experience", icon: "building" },
-  { target: 250, suffix: "+", label: "Projects Completed", icon: "office" },
-  { target: 120, suffix: "+", label: "Happy Clients", icon: "smile" },
-  { target: 300, suffix: "+", label: "Skilled Professionals", icon: "team" },
-  { target: 98, suffix: "%", label: "On-Time Project Delivery", icon: "check" },
-];
+// Content lives in /content/stats.json and is validated by scripts/validate-content.mjs.
+export const stats: Stat[] = raw.items as Stat[];
