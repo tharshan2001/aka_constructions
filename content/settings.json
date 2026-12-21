@@ -45,7 +45,7 @@
     "blurb": "Building more than structures. We build trust, quality, and lasting relationships across residential, commercial, and industrial sectors."
   },
   "forms": {
-    "endpoint": "",
+    "endpoint": "https://aka-api.broken-darkness-5424.workers.dev/api/quote",
     "accessKey": "",
     "notifyEmail": "info@buildcraft.com"
   }
