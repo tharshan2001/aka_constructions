@@ -10,7 +10,7 @@
   "triggers": { "crons": ["0 3 * * *"] },
   "vars": {
     // Comma-separated origins allowed to call the API from a browser. Add your custom domain here once it exists.
-    "ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:3100,https://aka-construction.pages.dev"
+    "ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:3100,https://aka-construction.pages.dev,https://akabuilders.lk,https://www.akabuilders.lk,https://admin.akabuilders.lk"
   }
   // Secrets (never put these here): MONGODB_URI, IP_SALT, SPIKE_KEY, TURNSTILE_SECRET
   // Set with: npx wrangler secret put MONGODB_URI
