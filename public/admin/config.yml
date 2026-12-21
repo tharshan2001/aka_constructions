@@ -1,0 +1,169 @@
+# Decap CMS config. Served at /admin/ on the site.
+#
+# BEFORE FIRST USE, replace the two TODO values below (see docs/cms-setup.md):
+#   repo      -> your GitHub "owner/repo"
+#   base_url  -> the URL of your OAuth proxy (needed for GitHub login on a static site)
+backend:
+  name: github
+  repo: TODO-github-owner/aka_constructions # TODO
+  branch: main
+  base_url: https://TODO-oauth-proxy.example.workers.dev # TODO
+  auth_endpoint: auth
+
+# Run `npx decap-server` next to `npm run dev` to edit locally without GitHub login.
+local_backend: true
+
+# Edits become draft PRs: Draft -> In review -> Ready (publish merges to main and triggers a deploy).
+publish_mode: editorial_workflow
+
+media_folder: public/uploads
+public_folder: /uploads
+
+collections:
+  - name: lists
+    label: Site Content
+    files:
+      - name: projects
+        label: Projects
+        file: content/projects.json
+        fields:
+          - label: Projects
+            name: items
+            widget: list
+            label_singular: Project
+            summary: "{{fields.title}} — {{fields.category}}"
+            fields:
+              - { label: ID, name: id, widget: number, value_type: int, min: 1, hint: "Unique number. Use the next unused number for a new project." }
+              - { label: Title, name: title, widget: string }
+              - { label: Category, name: category, widget: select, options: [COMMERCIAL, RESIDENTIAL, INDUSTRIAL, MIXED-USE, INSTITUTIONAL, INFRASTRUCTURE] }
+              - { label: Location, name: location, widget: string, hint: "e.g. PUNE, INDIA" }
+              - { label: Area, name: area, widget: string, hint: "e.g. 185,000 Sq Ft" }
+              - { label: Timeline, name: timeline, widget: string, hint: "e.g. 18 Months" }
+              - { label: Year, name: year, widget: string }
+              - { label: Image, name: image, widget: image, choose_url: true }
+              - { label: Description, name: description, widget: text }
+              - { label: Gallery, name: gallery, widget: list, required: false, hint: "Extra photos shown on the project's own page.", field: { label: Photo, name: photo, widget: image, choose_url: true } }
+      - name: services
+        label: Services
+        file: content/services.json
+        fields:
+          - label: Services
+            name: items
+            widget: list
+            label_singular: Service
+            summary: "{{fields.title}}"
+            fields:
+              - { label: Title, name: title, widget: string }
+              - { label: Description, name: description, widget: string }
+              - { label: Icon, name: icon, widget: select, options: [building, home, factory, renovation, design, shield] }
+      - name: testimonials
+        label: Testimonials
+        file: content/testimonials.json
+        fields:
+          - label: Testimonials
+            name: items
+            widget: list
+            label_singular: Testimonial
+            summary: "{{fields.name}} — {{fields.role}}"
+            fields:
+              - { label: Quote, name: quote, widget: text }
+              - { label: Name, name: name, widget: string }
+              - { label: Role, name: role, widget: string }
+              - { label: Avatar, name: avatar, widget: image, choose_url: true }
+      - name: stats
+        label: Stats Strip
+        file: content/stats.json
+        fields:
+          - label: Stats
+            name: items
+            widget: list
+            label_singular: Stat
+            summary: "{{fields.target}}{{fields.suffix}} {{fields.label}}"
+            fields:
+              - { label: Number, name: target, widget: number, value_type: int, min: 0 }
+              - { label: Suffix, name: suffix, widget: string, required: false, hint: "e.g. + or %" }
+              - { label: Label, name: label, widget: string }
+              - { label: Icon, name: icon, widget: select, options: [building, office, smile, team, check] }
+      - name: process
+        label: Process Steps
+        file: content/process.json
+        fields:
+          - label: Steps
+            name: items
+            widget: list
+            label_singular: Step
+            summary: "{{fields.title}}"
+            fields:
+              - { label: Title, name: title, widget: string }
+              - { label: Description, name: description, widget: string }
+              - { label: Icon, name: icon, widget: select, options: [chat, pencil, clipboard, building, key] }
+
+  - name: pages
+    label: Page Text & Settings
+    files:
+      - name: settings
+        label: Settings
+        file: content/settings.json
+        fields:
+          - label: Company
+            name: company
+            widget: object
+            fields:
+              - { label: Name, name: name, widget: string }
+              - { label: Tagline, name: tagline, widget: string }
+              - { label: Address lines, name: address, widget: list, field: { label: Line, name: line, widget: string } }
+              - { label: Phone (display), name: phone, widget: string }
+              - { label: Phone link, name: phoneHref, widget: string, hint: "Starts with tel: e.g. tel:+919876543210" }
+              - { label: Email, name: email, widget: string }
+              - { label: Opening hours, name: hours, widget: string }
+              - { label: Copyright line, name: copyright, widget: string }
+          - label: SEO
+            name: seo
+            widget: object
+            fields:
+              - { label: Page title, name: title, widget: string }
+              - { label: Description, name: description, widget: text }
+          - label: Hero
+            name: hero
+            widget: object
+            fields:
+              - { label: Eyebrow, name: eyebrow, widget: string }
+              - { label: Title line 1, name: titleLine1, widget: string }
+              - { label: Title line 2 (highlighted), name: titleLine2, widget: string }
+              - { label: Body, name: body, widget: text }
+              - { label: Poster image, name: poster, widget: image, choose_url: true }
+          - label: About
+            name: about
+            widget: object
+            fields:
+              - { label: Eyebrow, name: eyebrow, widget: string }
+              - { label: Heading line 1, name: headingLine1, widget: string }
+              - { label: Heading line 2 (start), name: headingLine2Prefix, widget: string }
+              - { label: Heading line 2 (highlighted), name: headingLine2Highlight, widget: string }
+              - { label: Body, name: body, widget: text }
+              - { label: Image, name: image, widget: image, choose_url: true }
+              - { label: Image alt text, name: imageAlt, widget: string }
+          - label: Call to action
+            name: cta
+            widget: object
+            fields:
+              - { label: Heading (start), name: headingPrefix, widget: string }
+              - { label: Heading (highlighted), name: headingHighlight, widget: string }
+              - { label: Heading (end), name: headingSuffix, widget: string }
+              - { label: Body, name: body, widget: string }
+              - { label: Button text, name: button, widget: string }
+              - { label: Image, name: image, widget: image, choose_url: true }
+              - { label: Image alt text, name: imageAlt, widget: string }
+          - label: Contact form
+            name: forms
+            widget: object
+            hint: "Leave endpoint empty to fall back to the visitor's email app."
+            fields:
+              - { label: Form endpoint (https), name: endpoint, widget: string, required: false, hint: "Web3Forms: https://api.web3forms.com/submit  ·  Formspree: https://formspree.io/f/xxxx" }
+              - { label: Access key (Web3Forms only), name: accessKey, widget: string, required: false, hint: "Public key; not a secret." }
+              - { label: Notification email, name: notifyEmail, widget: string }
+          - label: Footer
+            name: footer
+            widget: object
+            fields:
+              - { label: Blurb, name: blurb, widget: text }

@@ -1,0 +1,50 @@
+name: Deploy site (Cloudflare Pages)
+
+# Production deploys happen only from main, after CI passes. A CMS "Publish" merges to main,
+# which triggers this. It can also be run by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to Cloudflare Pages
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Protect this environment in GitHub (Settings -> Environments -> production) if you want approvals.
+    environment:
+      name: production
+      url: https://${{ vars.CF_PAGES_PROJECT || 'aka-construction' }}.pages.dev
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:cloudflare
+      - name: Deploy ./out
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          command: pages deploy out --project-name=${{ vars.CF_PAGES_PROJECT || 'aka-construction' }} --branch=main --commit-dirty=true
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}

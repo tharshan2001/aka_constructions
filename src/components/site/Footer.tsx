@@ -1,6 +1,7 @@
 import { Icon } from "@/components/icons";
 import type { IconName } from "@/components/icons";
 import { Logo } from "@/components/site/Logo";
+import { settings } from "@/lib/data/settings";
 
 const quickLinks = [
   { label: "Home", href: "#home" },
@@ -22,7 +23,7 @@ const serviceLinks = [
 ];
 
 const companyLinks = [
-  { label: "About BuildCraft", href: "#about" },
+  { label: "About AKA", href: "#about" },
   { label: "Our Team", href: "#about" },
   { label: "Why Choose Us", href: "#about" },
   { label: "Sustainability", href: "#about" },
@@ -37,24 +38,24 @@ const socials: { label: string; icon: IconName; filled?: boolean }[] = [
   { label: "YouTube", icon: "youtube", filled: true },
 ];
 
-export function Footer() {
+export function Footer({ base = "" }: { base?: string }) {
+  const to = (href: string) => (href.startsWith("#") ? `${base}${href}` : href);
   return (
     <footer id="footer" className="border-t border-charcoal-border bg-charcoal-deep text-slate-300">
       <div className="mx-auto max-w-7xl px-4 pb-10 pt-14 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-12">
           <div className="lg:col-span-3">
-            <a href="#home" aria-label="BuildCraft Constructions home">
-              <Logo compact />
+            <a href={to("#home")} aria-label={`${settings.company.name} home`}>
+              <Logo compact showTagline />
             </a>
             <p className="mb-5 mt-4 max-w-xs text-xs leading-relaxed text-slate-400">
-              Building more than structures. We build trust, quality, and lasting relationships across
-              residential, commercial, and industrial sectors.
+              {settings.footer.blurb}
             </p>
             <div className="flex items-center gap-3 text-slate-300">
               {socials.map((social) => (
                 <a
                   key={social.label}
-                  href="#footer"
+                  href={to("#footer")}
                   aria-label={social.label}
                   className="flex h-8 w-8 items-center justify-center rounded-full border border-charcoal-border transition-colors hover:border-brand hover:text-brand"
                 >
@@ -71,7 +72,7 @@ export function Footer() {
             <ul className="space-y-2 text-xs text-slate-400">
               {quickLinks.map((link) => (
                 <li key={link.label}>
-                  <a href={link.href} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
+                  <a href={to(link.href)} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
                     {link.label}
                   </a>
                 </li>
@@ -86,7 +87,7 @@ export function Footer() {
             <ul className="space-y-2 text-xs text-slate-400">
               {serviceLinks.map((link) => (
                 <li key={link}>
-                  <a href="#services" className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
+                  <a href={to("#services")} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
                     {link}
                   </a>
                 </li>
@@ -101,7 +102,7 @@ export function Footer() {
             <ul className="space-y-2 text-xs text-slate-400">
               {companyLinks.map((link) => (
                 <li key={link.label}>
-                  <a href={link.href} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
+                  <a href={to(link.href)} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
                     {link.label}
                   </a>
                 </li>
@@ -117,39 +118,42 @@ export function Footer() {
               <li className="flex items-start gap-2.5">
                 <Icon name="map-pin" className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
                 <span>
-                  123 BuildCraft Avenue,
-                  <br />
-                  Construction City, IN 560001
+                  {settings.company.address.map((line, i) => (
+                    <span key={line}>
+                      {i > 0 && <br />}
+                      {line}
+                    </span>
+                  ))}
                 </span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Icon name="phone" className="h-4 w-4 shrink-0 text-brand" />
-                <a href="tel:+919876543210" className="inline-block min-h-[24px] py-1 font-mono tabular-nums transition-colors hover:text-brand">
-                  +91 98765 43210
+                <a href={settings.company.phoneHref} className="inline-block min-h-[24px] py-1 font-mono tabular-nums transition-colors hover:text-brand">
+                  {settings.company.phone}
                 </a>
               </li>
               <li className="flex items-center gap-2.5">
                 <Icon name="mail" className="h-4 w-4 shrink-0 text-brand" />
-                <a href="mailto:info@buildcraft.com" className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
-                  info@buildcraft.com
+                <a href={`mailto:${settings.company.email}`} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
+                  {settings.company.email}
                 </a>
               </li>
               <li className="flex items-center gap-2.5">
                 <Icon name="clock" className="h-4 w-4 shrink-0 text-brand" />
-                <span>Mon - Sat: 9:00 AM - 6:00 PM</span>
+                <span>{settings.company.hours}</span>
               </li>
             </ul>
           </div>
         </div>
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-charcoal-border pt-6 text-xs text-slate-400 sm:flex-row">
-          <p>© 2026 BuildCraft Constructions. All Rights Reserved.</p>
+          <p>{settings.company.copyright}</p>
           <div className="flex items-center gap-6">
-            <a href="#footer" className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
+            <a href={to("#footer")} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
               Privacy Policy
             </a>
             <span aria-hidden="true" className="h-3 w-px bg-charcoal-border" />
-            <a href="#footer" className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
+            <a href={to("#footer")} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
               Terms &amp; Conditions
             </a>
           </div>

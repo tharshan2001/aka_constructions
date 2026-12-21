@@ -1,0 +1,52 @@
+{
+  "company": {
+    "name": "AKA Construction Works",
+    "address": [
+      "No. 168/1 (3rd Floor), Shanthimahal Sea Street,",
+      "Colombo 11, Sri Lanka"
+    ],
+    "phone": "077 977 0444",
+    "phoneHref": "tel:+94779770444",
+    "email": "info@buildcraft.com",
+    "hours": "Mon - Sat: 9:00 AM - 6:00 PM",
+    "copyright": "© 2026 AKA Construction Works. All Rights Reserved.",
+    "tagline": "Engineering Future"
+  },
+  "seo": {
+    "title": "AKA Construction Works | Engineering Future",
+    "description": "AKA Construction Works delivers innovative, reliable, and sustainable construction solutions for residential, commercial, and industrial projects."
+  },
+  "hero": {
+    "eyebrow": "We Build More Than Structures.",
+    "titleLine1": "We Build",
+    "titleLine2": "Dreams.",
+    "body": "AKA Construction Works delivers innovative, reliable, and sustainable construction solutions for residential, commercial, and industrial projects.",
+    "poster": "https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=1800&q=85"
+  },
+  "about": {
+    "eyebrow": "About AKA",
+    "headingLine1": "Built on Trust.",
+    "headingLine2Prefix": "Driven by",
+    "headingLine2Highlight": "Excellence.",
+    "body": "At AKA Construction Works, we blend innovation, expertise, and integrity to deliver exceptional results. Our mission is to build structures that stand the test of time and relationships that last a lifetime.",
+    "image": "https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=1000&q=85",
+    "imageAlt": "Construction engineers in orange hard hats reviewing plans on site"
+  },
+  "cta": {
+    "headingPrefix": "Ready to Build Something",
+    "headingHighlight": "Extraordinary",
+    "headingSuffix": "Together?",
+    "body": "Let’s bring your vision to life with quality, integrity, and innovation.",
+    "button": "Get a Free Quote",
+    "image": "https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=1600&q=80",
+    "imageAlt": "Architectural construction site"
+  },
+  "footer": {
+    "blurb": "Building more than structures. We build trust, quality, and lasting relationships across residential, commercial, and industrial sectors."
+  },
+  "forms": {
+    "endpoint": "",
+    "accessKey": "",
+    "notifyEmail": "info@buildcraft.com"
+  }
+}

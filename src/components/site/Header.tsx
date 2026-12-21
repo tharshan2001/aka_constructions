@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { Logo } from "@/components/site/Logo";
+import { settings } from "@/lib/data/settings";
 import { useSite } from "@/components/site/SiteProvider";
 
 const navLinks = [
@@ -23,7 +24,7 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-charcoal-border bg-charcoal-deep/95 backdrop-blur-md">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <a href="#home" className="group" aria-label="BuildCraft Constructions home">
+        <a href="#home" className="group" aria-label={`${settings.company.name} home`}>
           <Logo />
         </a>
 

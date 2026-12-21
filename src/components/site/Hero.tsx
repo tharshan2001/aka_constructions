@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icons";
+import { settings } from "@/lib/data/settings";
 
 export function Hero() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -29,7 +30,7 @@ export function Hero() {
         onCanPlay={(event) => {
           event.currentTarget.play().catch(() => {});
         }}
-        poster="https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=1800&q=85"
+        poster={settings.hero.poster}
         onError={(event) => {
           event.currentTarget.style.display = "none";
         }}
@@ -48,15 +49,14 @@ export function Hero() {
       <div className="relative z-[2] mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <div className="max-w-xl">
           <p className="mb-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-brand">
-            We Build More Than Structures.
+            {settings.hero.eyebrow}
           </p>
           <h1 className="font-display text-5xl font-extrabold uppercase leading-[1.03] tracking-tight sm:text-6xl lg:text-[68px]">
-            <span className="block text-white">We Build</span>
-            <span className="block text-brand">Dreams.</span>
+            <span className="block text-white">{settings.hero.titleLine1}</span>
+            <span className="block text-brand">{settings.hero.titleLine2}</span>
           </h1>
           <p className="mt-5 max-w-md text-sm leading-relaxed text-slate-300 sm:text-base">
-            BuildCraft Constructions delivers innovative, reliable, and sustainable construction
-            solutions for residential, commercial, and industrial projects.
+            {settings.hero.body}
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <a

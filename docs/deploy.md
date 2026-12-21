@@ -1,0 +1,75 @@
+# Deploy: Cloudflare (free) via GitHub Actions
+
+```
+git push / CMS publish ──► main ──► GitHub Actions
+                                      ├─ ci.yml            checks (site, backend, audit)
+                                      ├─ deploy-site.yml   build -> Cloudflare Pages   (aka-construction.pages.dev)
+                                      └─ deploy-api.yml    bundle -> Cloudflare Worker (aka-api.<you>.workers.dev)
+```
+Pull requests run CI only. Nothing deploys except from `main`, after CI passes, inside the
+`production` environment. All of this fits Cloudflare's and GitHub's free plans (GitHub Actions
+is free for public repositories; private repositories get a monthly free-minutes allowance).
+
+## One-time setup (about 20 minutes)
+
+### 1. GitHub repository
+1. Create the repo (public is simplest on the free plan) and push this folder.
+2. Settings -> Environments -> New environment **production**. Optional: add yourself as a required
+   reviewer so every deploy needs one click. Limit it to the `main` branch.
+3. Settings -> Branches -> protect `main`: require a pull request, require checks **CI / Site** and
+   **CI / Backend**, block force-pushes, and block direct pushes.
+4. Settings -> Code security: turn on Dependabot alerts, Dependabot security updates and secret
+   scanning with push protection (all free). Dependabot version updates are configured in
+   `.github/dependabot.yml`.
+5. Settings -> Actions -> General: set "Workflow permissions" to **Read repository contents**, and
+   require approval for workflows from outside collaborators.
+
+### 2. Cloudflare
+1. Sign in at dash.cloudflare.com with the company account (info@akaconst.com).
+2. Create the Pages project once (empty, direct upload): Workers & Pages -> Create -> Pages ->
+   Upload assets -> name it `aka-construction` (or set a repo variable `CF_PAGES_PROJECT`).
+3. Copy your **Account ID** (Workers & Pages overview, right side).
+4. My Profile -> API Tokens -> Create Token -> Custom token, with ONLY:
+   - Account -> Cloudflare Pages -> Edit
+   - Account -> Workers Scripts -> Edit
+   Restrict it to this one account, and set an expiry date (for example 1 year; diarise the renewal).
+5. In GitHub: Settings -> Secrets and variables -> Actions -> add **repository or environment
+   secrets** `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `MONGODB_URI`, `IP_SALT`
+   (`IP_SALT` = any 32+ random characters, e.g. `openssl rand -hex 32`).
+   Never paste these into chat, issues or code.
+
+### 3. MongoDB Atlas (free cluster)
+See `backend/README.md` (spike section) for the two database users and the network rule. Put the
+`site_api` user's connection string into the `MONGODB_URI` GitHub secret.
+
+### 4. First deploy
+Actions tab -> **Deploy site (Cloudflare Pages)** -> Run workflow, then **Deploy API (Cloudflare
+Worker)**. Then set `forms.endpoint` in `content/settings.json` to
+`https://aka-api.<your-subdomain>.workers.dev/api/quote`, and add your real site origin to
+`ALLOWED_ORIGINS` in `backend/wrangler.jsonc` if you use a custom domain.
+
+## Security notes (what is already built in)
+- **Least privilege:** workflows default to read-only permissions; only the deploy jobs get
+  `deployments: write`. The Cloudflare token can edit Pages and Workers on one account, nothing else.
+- **No secrets for pull requests:** PR runs never receive deploy secrets; deploys only run on `main`.
+- **Secrets stay secret:** Worker secrets are pushed from GitHub secrets at deploy time; they are not
+  in the repo, wrangler config, or logs.
+- **Browser protections:** `public/_headers` sets a strict Content-Security-Policy, HSTS, no framing,
+  no MIME sniffing, a locked-down Permissions-Policy, and long caching for hashed assets. `/admin/*`
+  gets its own policy and is `noindex` and `no-store`.
+- **API protections:** origin allow-list, input validation, honeypot, per-IP rate limit (IPs are
+  stored only as salted hashes), duplicate suppression, and an optional Turnstile check.
+- **Supply chain:** Dependabot updates npm packages and the actions themselves. Actions are pinned
+  to major versions; for stricter pinning, replace tags with commit SHAs (Dependabot keeps them fresh).
+- **Rotation:** rotate the Cloudflare token yearly, and the Atlas password on any staff change.
+
+## Limits to know (free tiers)
+- Cloudflare Pages: 500 builds a month and 1 concurrent build on the free plan. I could not confirm whether
+  deploys uploaded from GitHub Actions count against that, so keep deploys to merges and Publish clicks.
+- Workers free: 100,000 requests a day, 10 ms CPU per request. The bundle is about 363 KiB
+  compressed against a 3 MiB limit.
+- Re-verify these numbers on Cloudflare's pricing pages before relying on them.
+
+## Rolling back
+Cloudflare dashboard -> Workers & Pages -> aka-construction -> Deployments -> pick an earlier
+deployment -> Rollback. Or revert the commit on `main` and let the workflow redeploy.
