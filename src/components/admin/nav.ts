@@ -1,4 +1,4 @@
-import { BarChart3, Building2, Contact, Info, ListChecks, Mail, Megaphone, MessageSquareQuote, PanelTop, Search, Wrench, type LucideIcon } from "lucide-react";
+import { BarChart3, Building2, Contact, Info, ListChecks, Mail, Megaphone, MessageSquareQuote, PanelTop, Search, Star, Wrench, type LucideIcon } from "lucide-react";
 
 export type Section = "settings" | "services" | "projects" | "stats" | "process" | "testimonials";
 
@@ -11,7 +11,7 @@ export const SECTIONS: { name: Section; title: string; description: string; icon
 ];
 
 /** One saved document (`settings`) is edited as several small pages, each showing only some of its top-level fields. */
-export type SettingsPart = "company" | "hero" | "about" | "cta" | "seo" | "forms";
+export type SettingsPart = "company" | "hero" | "about" | "cta" | "seo" | "reviews" | "forms";
 
 export const SETTINGS_PARTS: { id: SettingsPart; title: string; description: string; icon: LucideIcon; keys: string[] }[] = [
   { id: "company", title: "Company details", description: "Name, address, phone, email, opening hours and the footer text.", icon: Contact, keys: ["company", "footer"] },
@@ -19,6 +19,7 @@ export const SETTINGS_PARTS: { id: SettingsPart; title: string; description: str
   { id: "about", title: "About us", description: "The about section: heading, text and picture.", icon: Info, keys: ["about"] },
   { id: "cta", title: "Call to action", description: "The banner that invites visitors to ask for a quote.", icon: Megaphone, keys: ["cta"] },
   { id: "seo", title: "Search listing", description: "The title and description people see on Google.", icon: Search, keys: ["seo"] },
+  { id: "reviews", title: "Google reviews", description: "Reviews copied from your Google profile, shown below the testimonials.", icon: Star, keys: ["googleReviews"] },
   { id: "forms", title: "Contact form", description: "Where quote requests are sent and who is told about them.", icon: Mail, keys: ["forms"] },
 ];
 
