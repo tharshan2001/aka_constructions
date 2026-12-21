@@ -26,7 +26,7 @@ export function Process() {
                     <Icon name={step.icon} className="h-6 w-6" />
                   </div>
                   <h3 className="font-display text-sm font-bold text-white">{step.title}</h3>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{step.description}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">{step.description}</p>
                 </div>
               ))}
             </div>

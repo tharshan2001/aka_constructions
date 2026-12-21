@@ -58,11 +58,11 @@ export function StatsStrip() {
               <div>
                 <div className="font-display text-2xl font-extrabold leading-none tabular-nums text-white">
                   <span data-counter data-target={stat.target}>
-                    0
+                    {stat.target}
                   </span>
                   {stat.suffix}
                 </div>
-                <div className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
                   {stat.label}
                 </div>
               </div>

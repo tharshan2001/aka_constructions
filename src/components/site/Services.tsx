@@ -27,7 +27,7 @@ export function Services() {
               onClick={() => openQuote()}
               className="group mt-7 inline-flex items-center gap-2 rounded border border-charcoal px-6 py-3 text-xs font-bold uppercase tracking-wider text-charcoal transition-all hover:bg-charcoal hover:text-white"
             >
-              View All Services
+              Ask about a service
               <Icon name="arrow-right" className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </button>
           </div>
@@ -49,8 +49,9 @@ export function Services() {
                   </h3>
                   <p className="mt-2 text-xs leading-relaxed text-slate-500">{service.description}</p>
                 </div>
-                <div className="mt-5 flex items-center gap-1 text-sm font-bold text-brand-ink transition-transform group-hover:translate-x-1">
-                  →
+                <div className="mt-5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-ink">
+                  Get a quote
+                  <Icon name="arrow-right" className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
                 </div>
               </button>
             ))}

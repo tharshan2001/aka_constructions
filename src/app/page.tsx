@@ -20,9 +20,9 @@ export default function Home() {
         <main>
           <Hero />
           <StatsStrip />
-          <LazyHouseTimelapse />
           <Services />
           <Projects />
+          <LazyHouseTimelapse />
           <About />
           <Process />
           <Testimonials />

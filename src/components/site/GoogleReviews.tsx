@@ -81,7 +81,7 @@ export function GoogleReviews() {
                   ) : (
                     <span className="block truncate font-display text-sm font-bold text-charcoal">{review.author}</span>
                   )}
-                  <span className="text-[11px] text-slate-500">{review.when}</span>
+                  <span className="text-xs text-slate-500">{review.when}</span>
                 </div>
               </div>
             </li>

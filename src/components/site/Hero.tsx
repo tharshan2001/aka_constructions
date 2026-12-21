@@ -3,9 +3,11 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icons";
 import { settings } from "@/lib/data/settings";
+import { useSite } from "@/components/site/SiteProvider";
 
 export function Hero() {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const { openQuote } = useSite();
 
   useEffect(() => {
     const video = videoRef.current;
@@ -59,13 +61,14 @@ export function Hero() {
             {settings.hero.body}
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
-            <a
-              href="#services"
+            <button
+              type="button"
+              onClick={() => openQuote()}
               className="group inline-flex items-center gap-2 rounded bg-brand px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-charcoal-deep shadow-lg transition-all hover:bg-brand-hover hover:shadow-xl sm:text-sm"
             >
-              Our Services
+              Get a free quote
               <Icon name="arrow-right" className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </a>
+            </button>
             <a
               href="#projects"
               className="group inline-flex items-center gap-2 rounded border border-white/70 px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-white transition-all hover:border-white hover:bg-white/10 sm:text-sm"

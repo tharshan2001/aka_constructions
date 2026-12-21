@@ -26,7 +26,7 @@ export function Projects() {
             onClick={() => openQuote("Project Portfolio Inquiry")}
             className="group inline-flex min-h-[24px] items-center gap-2 py-1 text-xs font-bold uppercase tracking-wider text-slate-300 transition-colors hover:text-brand"
           >
-            View All Projects
+            Discuss your project
             <Icon name="arrow-right" className="h-4 w-4 transition-transform group-hover:translate-x-1" />
           </button>
         </div>
@@ -52,7 +52,7 @@ export function Projects() {
                 <h3 className="font-display text-base font-bold text-white transition-colors group-hover:text-brand">
                   {project.title}
                 </h3>
-                <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
                   {project.category} · {project.location}
                 </p>
               </div>

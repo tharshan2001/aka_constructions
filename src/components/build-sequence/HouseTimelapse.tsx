@@ -145,6 +145,10 @@ export function HouseTimelapse() {
               land through foundations and frame to the golden-hour reveal.
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-4">
+          <a href="#about" className="text-xs font-bold uppercase tracking-wider text-slate-300 underline decoration-brand underline-offset-4 transition-colors hover:text-white">
+            Skip timelapse
+          </a>
           <button
             type="button"
             onClick={play}
@@ -152,11 +156,12 @@ export function HouseTimelapse() {
           >
             <span aria-hidden>▶</span> Play timelapse
           </button>
+          </div>
         </div>
       </div>
 
       {/* tall track: the pinned stage stays in view while the page scrolls through it */}
-      <div ref={track} className="relative mx-auto mt-8 max-w-7xl px-4 sm:px-6 lg:px-8" style={{ height: "700vh" }}>
+      <div ref={track} className="relative mx-auto mt-8 max-w-7xl px-4 sm:px-6 lg:px-8" style={{ height: "350vh" }}>
         <div className="sticky" style={{ top: HEADER, height: `calc(100vh - ${HEADER}px)`, paddingBottom: 16 }}>
           <div className="relative h-full overflow-hidden rounded-2xl border border-charcoal-border bg-[#070C17] shadow-2xl">
             {inside ? (

@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -31,6 +32,7 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [quotePrefill, setQuotePrefill] = useState("");
   const [project, setProject] = useState<Project | null>(null);
+  const projectDialog = useRef<HTMLDivElement>(null);
 
   // Note how the visitor found us, for the "where do requests come from" numbers.
   useEffect(() => captureAttribution(), []);
@@ -41,6 +43,35 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const openProject = useCallback((next: Project) => setProject(next), []);
+
+  // Project dialog: move focus in, keep Tab inside it, and give focus back to the card that opened it.
+  useEffect(() => {
+    if (!project) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const dialog = projectDialog.current;
+    const focusable = () =>
+      Array.from(dialog?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? []);
+    focusable()[0]?.focus();
+    const onTab = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const items = focusable();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onTab);
+    return () => {
+      document.removeEventListener("keydown", onTab);
+      opener?.focus?.();
+    };
+  }, [project]);
 
   useEffect(() => {
     const modalOpen = quoteOpen || project !== null;
@@ -70,6 +101,7 @@ export function SiteProvider({ children }: { children: ReactNode }) {
           }}
         >
           <div
+            ref={projectDialog}
             role="dialog"
             aria-modal="true"
             aria-labelledby="pm-title"
@@ -81,7 +113,7 @@ export function SiteProvider({ children }: { children: ReactNode }) {
                 alt={project.title}
                 className="h-full w-full object-cover"
               />
-              <span className="absolute left-4 top-4 rounded bg-brand px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-charcoal-deep">
+              <span className="absolute left-4 top-4 rounded bg-brand px-3 py-1 text-xs font-bold uppercase tracking-wider text-charcoal-deep">
                 {project.category}
               </span>
               <button
