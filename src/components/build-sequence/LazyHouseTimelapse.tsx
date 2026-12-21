@@ -9,7 +9,7 @@ const HouseTimelapse = dynamic(() => import("./HouseTimelapse").then((m) => m.Ho
 
 /**
  * Stands in for the timelapse until it is near the viewport. It keeps the same id and roughly the same height
- * (intro block plus the 350vh scroll track) so the page does not jump and "#build-sequence" links still land here.
+ * (intro block plus the film) so the page does not jump and "#build-sequence" links still land here.
  */
 export function LazyHouseTimelapse() {
   const ref = useRef<HTMLElement>(null);
@@ -44,7 +44,7 @@ export function LazyHouseTimelapse() {
       id="build-sequence"
       aria-label="Construction timelapse"
       className="border-t border-charcoal-border bg-charcoal-deep"
-      style={{ minHeight: "calc(350vh + 320px)" }}
+      style={{ minHeight: "clamp(520px, 62vw, 900px)" }}
     />
   );
 }
