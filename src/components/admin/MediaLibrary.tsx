@@ -1,0 +1,161 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { ImageIcon, Loader2, Upload } from "lucide-react";
+import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { withBase } from "@/lib/asset";
+import { api, ApiError, type MediaItem } from "@/lib/admin-api";
+import { localPreviews, prepareImage } from "@/lib/image-prepare";
+
+export const previewSrc = (url: string) => localPreviews.get(url) ?? withBase(url);
+
+export function Thumb({ url, className = "" }: { url: string; className?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!url || failed) {
+    return (
+      <span className={`grid place-items-center bg-secondary text-muted-foreground ${className}`} aria-hidden="true">
+        <ImageIcon className="size-5" />
+      </span>
+    );
+  }
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={previewSrc(url)} alt="" className={`object-cover ${className}`} onError={() => setFailed(true)} />;
+}
+
+const kb = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+
+/** Upload new images and browse the ones already stored. With onSelect, clicking an image picks it. */
+export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void }) {
+  const [items, setItems] = useState<MediaItem[] | null>(null);
+  const [problem, setProblem] = useState<"not_configured" | string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let live = true;
+    api
+      .media()
+      .then((list) => {
+        if (!live) return;
+        setItems(list);
+        setProblem(null);
+      })
+      .catch((error) => {
+        if (!live) return;
+        setProblem(error instanceof ApiError && error.code === "media_not_configured" ? "not_configured" : error instanceof Error ? error.message : "Could not load images.");
+      });
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
+
+  async function upload(files: FileList | File[]) {
+    const list = [...files];
+    if (!list.length) return;
+    setBusy(true);
+    let last: string | null = null;
+    try {
+      for (const file of list) {
+        const prepared = await prepareImage(file);
+        const result = await api.uploadMedia(prepared.blob, prepared.name);
+        localPreviews.set(result.url, URL.createObjectURL(prepared.blob));
+        last = result.url;
+        toast.success(result.existed ? `${file.name} was already uploaded.` : `Uploaded ${file.name} (${kb(result.size)}). It goes live on the next Publish.`);
+      }
+      setAttempt((n) => n + 1);
+      if (last && onSelect && list.length === 1) onSelect(last);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError && error.code === "unsupported_type"
+          ? "That file is not a JPG, PNG or WebP image."
+          : error instanceof ApiError && error.code === "storage_unavailable"
+            ? "The image store did not accept the upload. Try again in a moment."
+            : error instanceof Error
+              ? error.message
+              : "Upload failed.",
+      );
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  if (problem === "not_configured") {
+    return (
+      <Alert>
+        <AlertTitle>Image uploads are not set up yet</AlertTitle>
+        <AlertDescription>The site owner needs to add the image storage token (see docs/deploy.md). You can still paste an image address into any image field.</AlertDescription>
+      </Alert>
+    );
+  }
+
+  return (
+    <div className="grid gap-4">
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          void upload(e.dataTransfer.files);
+        }}
+        className={`grid justify-items-center gap-2 rounded-lg border-2 border-dashed p-6 text-center transition-colors ${dragging ? "border-primary bg-accent" : "border-input"}`}
+      >
+        <Upload className="size-6 text-muted-foreground" aria-hidden="true" />
+        <p className="text-sm">Drag photos here, or</p>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => input.current?.click()}>
+          {busy ? <Loader2 className="animate-spin" /> : <Upload />} {busy ? "Uploading" : "Choose photos"}
+        </Button>
+        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple={!onSelect} hidden aria-label="Choose photos to upload" onChange={(e) => e.target.files && void upload(e.target.files)} />
+        <p className="text-xs text-muted-foreground">JPG, PNG or WebP. Photos are resized to fit the website automatically.</p>
+      </div>
+
+      {problem ? (
+        <Alert variant="destructive">
+          <AlertTitle>Could not load the image library</AlertTitle>
+          <AlertDescription className="grid gap-3">
+            {problem}
+            <Button variant="outline" className="justify-self-start text-foreground" onClick={() => setAttempt((n) => n + 1)}>
+              Try again
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : !items ? (
+        <Skeleton className="h-40 w-full" aria-label="Loading images" />
+      ) : items.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">No uploaded images yet.</p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+          {items.map((item) => {
+            const body = (
+              <>
+                <Thumb url={item.url} className="aspect-[4/3] w-full rounded-md" />
+                <span className="mt-1 block truncate text-xs">{item.name}</span>
+                <span className="block text-xs text-muted-foreground">{kb(item.size)}</span>
+              </>
+            );
+            return (
+              <li key={item.name}>
+                {onSelect ? (
+                  <button type="button" onClick={() => onSelect(item.url)} className="w-full rounded-md p-1 text-left hover:bg-accent focus-visible:bg-accent" aria-label={`Use ${item.name}`}>
+                    {body}
+                  </button>
+                ) : (
+                  <div className="p-1">{body}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

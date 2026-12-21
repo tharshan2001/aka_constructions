@@ -5,6 +5,9 @@ name: Deploy site (Cloudflare Pages)
 on:
   push:
     branches: [main]
+    # Dashboard uploads commit images to main. Those go live with the next Publish, not one build per image.
+    paths-ignore:
+      - "public/uploads/**"
   workflow_dispatch:
 
 permissions:

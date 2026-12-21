@@ -11,12 +11,13 @@ export const SECTIONS: { name: Section; title: string; description: string; icon
   { name: "testimonials", title: "Testimonials", description: "What clients say about working with you.", icon: MessageSquareQuote },
 ];
 
-export type View = { kind: "overview" } | { kind: "leads" } | { kind: "publish" } | { kind: "content"; name: Section };
+export type View = { kind: "overview" } | { kind: "leads" } | { kind: "media" } | { kind: "publish" } | { kind: "content"; name: Section };
 
 /** The address bar hash is the route, so the dashboard works as one static page and back/forward just work. */
 export function parseHash(hash: string): View {
   const [kind, name] = hash.replace(/^#\/?/, "").split("/");
   if (kind === "leads") return { kind: "leads" };
+  if (kind === "media") return { kind: "media" };
   if (kind === "publish") return { kind: "publish" };
   if (kind === "content") {
     const section = SECTIONS.find((s) => s.name === name);

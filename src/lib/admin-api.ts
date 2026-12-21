@@ -18,6 +18,9 @@ export type ContentDoc = { name: string; source: "database" | "seed"; data: unkn
 export type Revision = { updatedAt: string; updatedBy: string };
 export type Lead = { id: string; name: string; phone: string; service: string; interest: string; source: string; status: "new" | "contacted" | "closed"; createdAt: string };
 
+export type MediaItem = { name: string; size: number; url: string };
+export type Uploaded = { url: string; name: string; size: number; existed: boolean };
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string, public errors: FieldError[] = [], message?: string, public retryAfterSeconds?: number) {
     super(message ?? code);
@@ -30,7 +33,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     response = await fetch(`${BASE}/api/admin${path}`, {
       ...init,
       credentials: "include",
-      headers: { Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers },
+      headers: { Accept: "application/json", ...(init.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}), ...init.headers },
     });
   } catch {
     throw new ApiError(0, "network", [], "Could not reach the server. Check your connection and try again.");
@@ -54,5 +57,11 @@ export const api = {
   leads: () => request<{ items: Lead[] }>("/leads").then((r) => r.items),
   setLeadStatus: (id: string, status: Lead["status"]) => request<{ ok: true }>(`/leads/${id}`, send("PATCH", { status })),
   lastPublish: () => request<{ last: { at: string; by: string } | null }>("/publish").then((r) => r.last),
+  media: () => request<{ items: MediaItem[] }>("/media").then((r) => r.items),
+  uploadMedia: (blob: Blob, name: string) => {
+    const form = new FormData();
+    form.set("file", blob, name);
+    return request<Uploaded>("/media", { method: "POST", body: form });
+  },
   publish: () => request<{ startedAt: string }>("/publish", { method: "POST" }),
 };

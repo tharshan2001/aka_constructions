@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { JsonSchema } from "@/lib/admin-api";
+import { ImageField } from "./ImageField";
 
 type Errors = Record<string, string>;
 type Props = { quietLabel?: boolean; schema: JsonSchema; value: unknown; onChange: (next: unknown) => void; path: string; label: string; errors: Errors };
@@ -72,8 +73,17 @@ function Field({ id, label, error, quiet, children }: { id: string; label: strin
   );
 }
 
+/** Fields that hold a picture: image, avatar, poster, and the entries of a gallery. */
+export function isImagePath(path: string) {
+  const parts = path.split(".").filter((p) => !/^\d+$/.test(p));
+  return /^(image|avatar|poster|gallery)$/i.test(parts[parts.length - 1] ?? "");
+}
+
 function TextField({ schema, value, onChange, path, label, errors, quietLabel }: Props) {
   const id = useId();
+  if (isImagePath(path)) {
+    return <ImageField value={typeof value === "string" ? value : ""} onChange={onChange} label={label} error={errors[path]} quietLabel={quietLabel} />;
+  }
   const text = typeof value === "string" ? value : "";
   const long = LONG_TEXT.test(label) || text.length > 90;
   const common = {

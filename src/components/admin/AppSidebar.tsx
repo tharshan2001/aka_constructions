@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsUpDown, ExternalLink, Inbox, LayoutDashboard, Rocket } from "lucide-react";
+import { ChevronsUpDown, ExternalLink, ImageIcon, Inbox, LayoutDashboard, Rocket } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
@@ -67,6 +67,13 @@ export function AppSidebar({ view, email, newLeads, editedSections }: Props) {
                   </a>
                 </SidebarMenuButton>
                 {newLeads > 0 && <SidebarMenuBadge className="bg-sidebar-primary text-sidebar-primary-foreground">{newLeads}</SidebarMenuBadge>}
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={view.kind === "media"} tooltip="Images">
+                  <a href={hrefFor({ kind: "media" })} onClick={choose}>
+                    <ImageIcon /> <span>Images</span>
+                  </a>
+                </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>

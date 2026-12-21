@@ -8,6 +8,7 @@ import stats from "../../content/stats.json";
 import process_ from "../../content/process.json";
 import settings from "../../content/settings.json";
 import { authenticate } from "./admin-auth";
+import { media } from "./media";
 import type { Env } from "./env";
 import { allowedOrigin } from "./spam";
 import { ConflictError, createStore, type Lead, type Store } from "./store";
@@ -43,6 +44,8 @@ admin.use("*", async (c, next) => {
     }
   }
 });
+
+admin.route("/media", media);
 
 const knownName = (name: string): name is keyof typeof contentSchemas => NAMES.includes(name);
 

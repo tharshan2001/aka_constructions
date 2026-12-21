@@ -27,6 +27,10 @@ export type Env = {
   /** Workflow file to start (default deploy-site.yml) and branch to run it on (default main). */
   GITHUB_WORKFLOW?: string;
   GITHUB_REF?: string;
+  /** Media upload: fine-grained token for the same repo with "Contents: Read and write" only (secret). */
+  GITHUB_MEDIA_TOKEN?: string;
+  /** Override the GitHub API address (tests and local development only). */
+  GITHUB_API_URL?: string;
   /** Publish option B: a URL that starts a build when POSTed (a Pages deploy hook, any CI hook) (secret). */
   DEPLOY_HOOK_URL?: string;
 };

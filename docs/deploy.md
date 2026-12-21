@@ -60,6 +60,15 @@ Editors save content in MongoDB; every site build copies it into `content/*.json
    (once per 5 minutes). Direct-upload Pages projects have no deploy hook, which is why GitHub is used.
    Any URL that starts a build also works via `DEPLOY_HOOK_URL`.
 
+5. **Image uploads.** Create a second fine-grained GitHub token for this one repository with only
+   "Contents: Read and write", then `npx wrangler secret put GITHUB_MEDIA_TOKEN` (`GITHUB_REPO` is shared
+   with Publish). The dashboard shrinks photos in the browser (max 1600 px, WebP), the Worker checks the file
+   type from its bytes (JPG, PNG, WebP only; SVG is refused) and the 1.5 MB limit, then commits it to
+   `public/uploads/` on `main`. Uploads do not trigger a deploy on their own (`paths-ignore` in
+   `deploy-site.yml`); they go live with the next Publish. If `main` is protected against direct pushes,
+   let this token's owner bypass the rule for `public/uploads/**`, or uploads will be refused (502).
+   Editors can always paste an external image address instead.
+
 ### 4. First deploy
 Actions tab -> **Deploy site (Cloudflare Pages)** -> Run workflow, then **Deploy API (Cloudflare
 Worker)**. Then set `forms.endpoint` in `content/settings.json` to

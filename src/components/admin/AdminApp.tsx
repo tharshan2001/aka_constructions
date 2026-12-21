@@ -12,6 +12,8 @@ import { api, ApiError } from "@/lib/admin-api";
 import { AppSidebar } from "./AppSidebar";
 import { ContentEditor } from "./ContentEditor";
 import { LeadsPanel } from "./LeadsPanel";
+import { MediaLibrary } from "./MediaLibrary";
+import { PageHeader } from "./PageHeader";
 import { Overview } from "./Overview";
 import { PublishPanel } from "./PublishPanel";
 import { SECTIONS, hrefFor, parseHash, type View } from "./nav";
@@ -91,6 +93,12 @@ export function AdminApp() {
           <div id="page" tabIndex={-1} className="mx-auto w-full max-w-4xl p-4 outline-none sm:p-6 lg:p-8">
             {view.kind === "overview" && <Overview data={data} email={email} />}
             {view.kind === "leads" && <LeadsPanel />}
+            {view.kind === "media" && (
+              <>
+                <PageHeader title="Images" description="Photos you upload here can be used in any image field. New photos go live on the next Publish." />
+                <MediaLibrary />
+              </>
+            )}
             {view.kind === "publish" && <PublishPanel />}
             {view.kind === "content" && <ContentEditor key={view.name} name={view.name} />}
           </div>
@@ -104,6 +112,7 @@ export function AdminApp() {
 function titleFor(view: View) {
   if (view.kind === "overview") return "Overview";
   if (view.kind === "leads") return "Quote requests";
+  if (view.kind === "media") return "Images";
   if (view.kind === "publish") return "Publish";
   return SECTIONS.find((s) => s.name === view.name)?.title ?? "Content";
 }
