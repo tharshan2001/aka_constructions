@@ -167,3 +167,12 @@ collections:
             widget: object
             fields:
               - { label: Blurb, name: blurb, widget: text }
+              - label: Social links
+                name: social
+                widget: object
+                hint: "Full https:// address of each profile. Leave empty to hide that icon in the footer."
+                fields:
+                  - { label: Facebook, name: facebook, widget: string, required: false }
+                  - { label: Instagram, name: instagram, widget: string, required: false }
+                  - { label: LinkedIn, name: linkedin, widget: string, required: false }
+                  - { label: YouTube, name: youtube, widget: string, required: false }

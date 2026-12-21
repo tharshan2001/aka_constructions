@@ -10,6 +10,8 @@ export function CtaBanner() {
   return (
     <section className="relative overflow-hidden border-t border-charcoal-border bg-charcoal-deep">
       <img
+        loading="lazy"
+        decoding="async"
         src={settings.cta.image}
         alt={settings.cta.imageAlt}
         className="absolute inset-0 h-full w-full object-cover opacity-20"

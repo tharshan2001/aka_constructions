@@ -54,6 +54,8 @@ export function Testimonials() {
                 </div>
                 <figcaption className="mt-5 flex items-center gap-3 border-t border-slate-100 pt-4">
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={testimonial.avatar}
                     alt={testimonial.name}
                     className="h-10 w-10 rounded-full border border-slate-200 object-cover"

@@ -17,6 +17,8 @@ export function About() {
           <div className="lg:col-span-6">
             <div className="relative overflow-hidden rounded-2xl shadow-xl">
               <img
+                loading="lazy"
+                decoding="async"
                 src={settings.about.image}
                 alt={settings.about.imageAlt}
                 className="h-[360px] w-full object-cover sm:h-[420px]"
