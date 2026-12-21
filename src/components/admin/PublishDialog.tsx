@@ -46,7 +46,7 @@ export function PublishDialog({ data, children }: { data: Dashboard; children: R
     } catch (error) {
       const known = noticeFor(error);
       if (known) setNotice(known);
-      else toast.error(error instanceof Error ? error.message : "Publish failed.");
+      else toast.error(error instanceof Error ? error.message : "Publish failed.", { duration: 8000, action: { label: "Try again", onClick: () => void publish() } });
     } finally {
       setBusy(false);
     }

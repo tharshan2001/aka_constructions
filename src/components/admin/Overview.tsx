@@ -27,15 +27,13 @@ function BackupLine({ data }: { data: Dashboard }) {
 
   async function runNow() {
     setBusy(true);
-    try {
-      const status = await api.runBackup();
+    const run = api.runBackup().then((status) => {
       setBackup(status);
-      toast.success(status.detail);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Backup failed.");
-    } finally {
-      setBusy(false);
-    }
+      return status;
+    });
+    toast.promise(run, { loading: "Backing up your content…", success: (status) => status.detail, error: (error) => (error instanceof Error ? error.message : "Backup failed.") });
+    await run.catch(() => {});
+    setBusy(false);
   }
 
   return (

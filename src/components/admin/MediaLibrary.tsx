@@ -67,7 +67,8 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
         const result = await api.uploadMedia(prepared.blob, prepared.name);
         localPreviews.set(result.url, URL.createObjectURL(prepared.blob));
         last = result.url;
-        toast.success(result.existed ? `${file.name} was already uploaded.` : `Uploaded ${file.name} (${kb(result.size)}). It goes live on the next Publish.`);
+        if (result.existed) toast.info(`${file.name} was already uploaded, so nothing changed.`);
+        else toast.success(`Uploaded ${file.name} (${kb(result.size)}). It goes live on the next Publish.`);
       }
       setAttempt((n) => n + 1);
       if (last && onSelect && list.length === 1) onSelect(last);

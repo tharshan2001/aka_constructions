@@ -144,7 +144,7 @@ export function AdminApp() {
           </div>
         </SidebarInset>
         <LeaveGuard />
-        <Toaster richColors position="bottom-right" />
+        <Toaster richColors closeButton position="top-center" visibleToasts={3} />
       </SidebarProvider>
     </TooltipProvider>
   );

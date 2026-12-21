@@ -58,7 +58,6 @@ function LeadNote({ lead, onSaved }: { lead: Lead; onSaved: (note: string) => vo
       await api.setLeadNote(lead.id, text.trim());
       onSaved(text.trim());
       setEditing(false);
-      toast.success(`Note saved for ${lead.name}.`);
     } catch {
       toast.error("Could not save that note. Try again.");
     } finally {
@@ -123,16 +122,26 @@ export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
   }, [attempt]);
   const load = () => setAttempt((n) => n + 1);
 
-  async function setStatus(lead: Lead, status: Lead["status"]) {
+  async function setStatus(lead: Lead, status: Lead["status"], undoing = false) {
     const before = leads;
     setLeads((all) => all?.map((l) => (l.id === lead.id ? { ...l, status } : l)) ?? null);
     try {
       await api.setLeadStatus(lead.id, status);
-      toast.success(`${lead.name} marked as ${STATUS_LABEL[status].toLowerCase()}.`);
+      // One toast per request (the id replaces an earlier one), with Undo because a mis-picked status is easy to make.
+      if (undoing) toast.dismiss(`lead-${lead.id}`);
+      else
+        toast.success(`${lead.name} marked as ${STATUS_LABEL[status].toLowerCase()}.`, {
+          id: `lead-${lead.id}`,
+          action: { label: "Undo", onClick: () => void setStatus({ ...lead, status }, lead.status, true) },
+        });
       onChanged?.();
     } catch {
       setLeads(before);
-      toast.error(`Could not update ${lead.name}. Nothing changed.`);
+      toast.error(`Could not update ${lead.name}. Nothing changed.`, {
+        id: `lead-${lead.id}`,
+        duration: 8000,
+        action: { label: "Try again", onClick: () => void setStatus(lead, status, undoing) },
+      });
     }
   }
   const setNote = (lead: Lead, note: string) => setLeads((all) => all?.map((l) => (l.id === lead.id ? { ...l, note } : l)) ?? null);
@@ -170,7 +179,10 @@ export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
         description={leads.length === 0 ? "People who ask for a quote on the website appear here." : `${count("new")} new of ${leads.length}. Call new requests first, then mark them as contacted.`}
       >
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => api.exportLeads().catch((e) => toast.error(e instanceof Error ? e.message : "Download failed."))} disabled={leads.length === 0}>
+          <Button variant="outline" size="sm" onClick={() => {
+              const download = api.exportLeads();
+              toast.promise(download, { loading: "Preparing the spreadsheet…", success: "Spreadsheet downloaded.", error: (e) => (e instanceof Error ? e.message : "Download failed.") });
+            }} disabled={leads.length === 0}>
             <Download /> Download spreadsheet
           </Button>
           <Button variant="outline" size="sm" onClick={load}>

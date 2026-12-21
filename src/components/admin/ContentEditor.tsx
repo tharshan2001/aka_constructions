@@ -106,16 +106,16 @@ export function ContentEditor({ name, data }: { name: string; data: Dashboard })
       const result = await api.saveContent(name, draft, doc.updatedAt);
       setDoc({ ...doc, data: draft, source: "database", updatedAt: result.updatedAt, updatedBy: doc.updatedBy });
       data.reload();
-      toast.success(`${humanize(name)} saved. Publish when you want it on the website.`);
+      toast.success(`${humanize(name)} saved. Publish when you want it on the website.`, { id: "save-result" });
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setConflict(true);
       } else if (error instanceof ApiError && error.errors.length) {
         setErrors(Object.fromEntries(error.errors.map((e) => [e.path, friendly(e.message)])));
         setFailedSaves((n) => n + 1);
-        toast.error(`${error.errors.length} ${error.errors.length === 1 ? "field needs" : "fields need"} attention.`);
+        toast.warning(`${error.errors.length} ${error.errors.length === 1 ? "field needs" : "fields need"} attention before this can be saved.`, { id: "save-result" });
       } else {
-        toast.error(error instanceof Error ? error.message : "Save failed.");
+        toast.error(error instanceof Error ? error.message : "Save failed.", { id: "save-result", duration: 8000, action: { label: "Try again", onClick: () => void saveRef.current() } });
       }
     } finally {
       setSaving(false);
