@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { JsonSchema } from "@/lib/admin-api";
 import { ImageField } from "./ImageField";
+import { Pager } from "./Pager";
 
 type Errors = Record<string, string>;
 type Props = { quietLabel?: boolean; schema: JsonSchema; value: unknown; onChange: (next: unknown) => void; path: string; label: string; errors: Errors };
@@ -188,6 +189,7 @@ function ObjectField({ schema, value, onChange, path, label, errors }: Props) {
 }
 
 /** What one list entry is called to an editor, where the plain plural-trimming guess would be wrong. */
+const LIST_PAGE_SIZE = 10;
 const ITEM_NAMES: Record<string, string> = { gallery: "photo", photos: "photo", faqs: "question", steps: "step" };
 
 function ArrayField({ schema, value, onChange, path, label, errors }: Props) {
@@ -199,6 +201,7 @@ function ArrayField({ schema, value, onChange, path, label, errors }: Props) {
   const singular = named ?? (lower.endsWith("ies") ? `${lower.slice(0, -3)}y` : lower.endsWith("sses") ? lower.slice(0, -2) : lower.endsWith("ss") ? lower : lower.replace(/s$/, ""));
   const plural = named ? `${named}s` : lower;
   const [bulk, setBulk] = useState<{ open: boolean; n: number } | null>(null);
+  const [listPage, setListPage] = useState(1);
 
   const move = (from: number, to: number) => {
     const next = [...items];
@@ -209,6 +212,14 @@ function ArrayField({ schema, value, onChange, path, label, errors }: Props) {
 
   // The top-level list is the whole page, so it needs no frame; nested lists are set apart by a rule.
   const top = !path.includes(".");
+  // A long top-level list is shown ten entries at a time. Indexes stay real, so reordering and errors still line up.
+  const paged = top && !simple && items.length > LIST_PAGE_SIZE;
+  const lastPage = Math.max(1, Math.ceil(items.length / LIST_PAGE_SIZE));
+  const current = Math.min(listPage, lastPage);
+  const from = paged ? (current - 1) * LIST_PAGE_SIZE : 0;
+  const to = paged ? from + LIST_PAGE_SIZE : items.length;
+  const firstError = items.findIndex((_, i) => Object.keys(errors).some((k) => k === `${path}.${i}` || k.startsWith(`${path}.${i}.`)));
+  const errorElsewhere = paged && firstError >= 0 && (firstError < from || firstError >= to);
   return (
     <fieldset className={top ? "grid min-w-0 gap-3" : "grid min-w-0 gap-3 border-t pt-4"}>
       <legend className={top ? "sr-only" : "pr-2 text-sm font-semibold"}>{label}</legend>
@@ -233,7 +244,12 @@ function ArrayField({ schema, value, onChange, path, label, errors }: Props) {
           {errors[path]}
         </p>
       )}
-      {items.map((item, index) => (
+      {errorElsewhere && (
+        <Button type="button" variant="outline" className="justify-self-start text-destructive" onClick={() => setListPage(Math.floor(firstError / LIST_PAGE_SIZE) + 1)}>
+          A problem is on another page: go to {singular} {firstError + 1}
+        </Button>
+      )}
+      {items.map((item, index) => index < from || index >= to ? null : (
         <ArrayItem
           key={`${index}-${bulk?.n ?? 0}`}
           index={index}
@@ -251,9 +267,14 @@ function ArrayField({ schema, value, onChange, path, label, errors }: Props) {
           onChange={(next) => onChange(items.map((existing, i) => (i === index ? next : existing)))}
         />
       ))}
-      <Button type="button" variant="outline" className="min-h-11 justify-self-start sm:min-h-9" onClick={() => onChange([...items, withNextId(blank(itemSchema), items)])}>
+      <Button type="button" variant="outline" className="min-h-11 justify-self-start sm:min-h-9" onClick={() => {
+        onChange([...items, withNextId(blank(itemSchema), items)]);
+        // Jump to the page that holds the new entry.
+        if (paged || items.length + 1 > LIST_PAGE_SIZE) setListPage(Math.ceil((items.length + 1) / LIST_PAGE_SIZE));
+      }}>
         <Plus /> Add {singular}
       </Button>
+      {paged && <Pager page={current} pageSize={LIST_PAGE_SIZE} total={items.length} noun={plural} onPage={setListPage} />}
     </fieldset>
   );
 }

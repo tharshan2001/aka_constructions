@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { withBase } from "@/lib/asset";
 import { PageHeader } from "./PageHeader";
 import { PublishDialog } from "./PublishDialog";
-import { SECTIONS } from "./nav";
+import { docTitle } from "./nav";
 import { dateTime, timeAgo } from "./format";
 import type { Dashboard } from "./useDashboard";
 
@@ -22,7 +22,7 @@ export function PublishPanel({ data }: { data: Dashboard }) {
     return () => clearInterval(timer);
   }, []);
   const updating = !!lastPublish && now - new Date(lastPublish.at).getTime() < BUILD_WINDOW_MS;
-  const titles = pending.map((name) => SECTIONS.find((s) => s.name === name)?.title ?? name);
+  const titles = pending.map(docTitle);
 
   return (
     <div>

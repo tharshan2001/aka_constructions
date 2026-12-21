@@ -119,6 +119,17 @@ describe("admin content", () => {
     expect(res.status).toBe(200);
     expect((await (await call("/content/stats")).json()).data).toEqual(stats);
   });
+  it("pages revisions", async () => {
+    let updatedAt: string | null = null;
+    for (let i = 0; i < 4; i++) {
+      const body: { updatedAt: string } = await (await put("stats", { data: { items: [{ target: i + 1, label: "Homes", icon: "building" }] }, expectedUpdatedAt: updatedAt })).json();
+      updatedAt = body.updatedAt;
+    }
+    const page1 = await (await call("/content/stats/revisions?page=1&pageSize=2")).json();
+    expect(page1).toMatchObject({ total: 3, page: 1, pageSize: 2 });
+    expect(page1.items).toHaveLength(2);
+    expect((await (await call("/content/stats/revisions?page=2&pageSize=2")).json()).items).toHaveLength(1);
+  });
   it("lists names with their source", async () => {
     const items = (await (await call("/content")).json()).items;
     expect(items.map((i: { name: string }) => i.name).sort()).toEqual(["process", "projects", "services", "settings", "stats", "testimonials"]);
@@ -139,6 +150,20 @@ describe("admin leads", () => {
     await getMemoryStore().addLead(lead);
     expect((await call("/leads/1", { method: "PATCH", body: JSON.stringify({ status: "won" }) })).status).toBe(400);
     expect((await call("/leads/99", { method: "PATCH", body: JSON.stringify({ status: "closed" }) })).status).toBe(404);
+  });
+  it("pages leads server-side: new first, filtered by status, with counts", async () => {
+    const store = getMemoryStore();
+    for (let i = 0; i < 5; i++) await store.addLead({ ...lead, name: `L${i}`, status: i % 2 ? "contacted" : "new", createdAt: new Date(1000 * (i + 1)) });
+    const first = await (await call("/leads?page=1&pageSize=2")).json();
+    expect(first.items.map((l: { name: string }) => l.name)).toEqual(["L4", "L2"]);
+    expect(first).toMatchObject({ total: 5, page: 1, pageSize: 2, counts: { all: 5, new: 3, contacted: 2, closed: 0 } });
+    const last = await (await call("/leads?page=3&pageSize=2")).json();
+    expect(last.items.map((l: { name: string }) => l.name)).toEqual(["L1"]);
+    const contacted = await (await call("/leads?status=contacted")).json();
+    expect(contacted.total).toBe(2);
+    expect(contacted.items.every((l: { status: string }) => l.status === "contacted")).toBe(true);
+    expect(contacted.items[0].ipHash).toBeUndefined();
+    expect((await call("/leads?status=won")).status).toBe(400);
   });
   it("saves a trimmed note, with or without a status change", async () => {
     await getMemoryStore().addLead(lead);

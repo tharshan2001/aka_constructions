@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, type BackupStatus, type ContentList, type Lead } from "@/lib/admin-api";
+import { api, type BackupStatus, type ContentList, type Lead, type LeadCounts } from "@/lib/admin-api";
 import { SECTIONS, type Section } from "./nav";
 
 export type LastPublish = { at: string; by: string } | null | undefined;
 
 export type Dashboard = {
+  /** The newest few requests (new first), for the overview. The full list lives on the Quote requests page. */
   leads: Lead[] | null;
+  leadCounts: LeadCounts | null;
   content: ContentList | null;
   lastPublish: LastPublish;
   backup: BackupStatus | null | undefined;
@@ -22,6 +24,7 @@ export type Dashboard = {
 /** Light summary data for the sidebar badges and the overview. Failures stay quiet: each panel reports its own errors. */
 export function useDashboard(enabled: boolean): Dashboard {
   const [leads, setLeads] = useState<Lead[] | null>(null);
+  const [leadCounts, setLeadCounts] = useState<LeadCounts | null>(null);
   const [content, setContent] = useState<ContentList | null>(null);
   const [lastPublish, setLastPublish] = useState<LastPublish>(undefined);
   const [backup, setBackup] = useState<Dashboard["backup"]>(undefined);
@@ -30,7 +33,14 @@ export function useDashboard(enabled: boolean): Dashboard {
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    api.leads().then((v) => live && setLeads(v)).catch(() => {});
+    api
+      .leads({ page: 1, pageSize: 5 })
+      .then((v) => {
+        if (!live) return;
+        setLeads(v.items);
+        setLeadCounts(v.counts);
+      })
+      .catch(() => {});
     api.listContent().then((v) => live && setContent(v)).catch(() => {});
     api.lastPublish().then((v) => live && setLastPublish(v)).catch(() => {});
     api.backupStatus().then((v) => live && setBackup(v)).catch(() => {});
@@ -48,5 +58,5 @@ export function useDashboard(enabled: boolean): Dashboard {
     return SECTIONS.filter((s) => names.includes(s.name)).map((s) => s.name);
   }, [content, lastPublish]);
 
-  return { leads, content, lastPublish, backup, pending, setBackup, setLastPublish, reload };
+  return { leads, leadCounts, content, lastPublish, backup, pending, setBackup, setLastPublish, reload };
 }

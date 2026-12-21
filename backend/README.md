@@ -13,10 +13,10 @@ changes (PUT, POST, PATCH) also need an allowed `Origin`. Local dev: set `STORE=
 | `GET /me` | The signed-in editor's email |
 | `GET /content`, `GET /content/:name` | List sections; read one with its schema, source, `updatedAt`, `updatedBy` |
 | `PUT /content/:name` | Save. Body `{ data, expectedUpdatedAt }`; 400 with field errors, 409 if someone saved first |
-| `GET /content/:name/revisions`, `POST /content/:name/restore` | History and restore (saved as a new version) |
-| `GET /leads`, `PATCH /leads/:id` | Quote requests (no IP hash); update `status` and/or `note` (max 500 characters) |
+| `GET /content/:name/revisions?page&pageSize`, `POST /content/:name/restore` | History (paged, default 10, max 50) and restore (saved as a new version) |
+| `GET /leads?page&pageSize&status`, `PATCH /leads/:id` | Quote requests, paged on the server (default 20, max 100; new first, then newest; `status` = new, contacted, closed or all). The reply has `total`, `page`, `pageSize` and `counts` per status. No IP hash. `PATCH` updates `status` and/or `note` (max 500 characters) |
 | `GET /export/leads` | Quote requests as a CSV (spreadsheet formulas neutralised) |
-| `GET /media`, `POST /media` | List uploaded images; upload one (JPG/PNG/WebP, 1.5 MB, committed to `public/uploads/`) |
+| `GET /media?page&pageSize`, `POST /media` | List uploaded images (paged, default 24, max 100; GitHub returns the whole folder, up to 1,000 files, and the Worker slices it); upload one (JPG/PNG/WebP, 1.5 MB, committed to `public/uploads/`) |
 | `GET /publish`, `POST /publish` | Last publish; start a build (one per 5 minutes) |
 | `GET /backup`, `POST /backup` | Last backup result; run a backup now |
 

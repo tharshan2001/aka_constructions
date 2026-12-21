@@ -10,6 +10,7 @@ import settings from "../../content/settings.json";
 import { authenticate } from "./admin-auth";
 import { readBackupStatus, runBackup } from "./backup";
 import { media } from "./media";
+import { pageParams } from "./paging";
 import type { Env } from "./env";
 import { allowedOrigin } from "./spam";
 import { ConflictError, createStore, type Lead, type Store } from "./store";
@@ -114,8 +115,10 @@ admin.put("/content/:name", async (c) => {
 admin.get("/content/:name/revisions", async (c) => {
   const name = c.req.param("name");
   if (!knownName(name)) return c.json({ ok: false, error: "not_found" }, 404);
-  const items = await c.get("store").listRevisions(name, 20);
-  return c.json({ ok: true, items: items.map((r) => ({ updatedAt: r.updatedAt, updatedBy: r.updatedBy })) });
+  const { page, pageSize, skip } = pageParams((k) => c.req.query(k), 10, 50);
+  const store = c.get("store");
+  const [items, total] = await Promise.all([store.listRevisions(name, pageSize, skip), store.countRevisions(name)]);
+  return c.json({ ok: true, items: items.map((r) => ({ updatedAt: r.updatedAt, updatedBy: r.updatedBy })), total, page, pageSize });
 });
 
 /** Restoring writes the old value as a NEW save, so the restore itself can be undone. */
@@ -128,7 +131,7 @@ admin.post("/content/:name/restore", async (c) => {
   if (!target || expected === undefined) return c.json({ ok: false, error: "bad_request" }, 400);
 
   const store = c.get("store");
-  const revision = (await store.listRevisions(name, 50)).find((r) => r.updatedAt.getTime() === target.getTime());
+  const revision = await store.getRevision(name, target);
   if (!revision) return c.json({ ok: false, error: "not_found" }, 404);
   const checked = validate(name, revision.data);
   if (!checked.ok) return c.json({ ok: false, error: "invalid", errors: checked.errors }, 400);
@@ -142,10 +145,17 @@ admin.post("/content/:name/restore", async (c) => {
 });
 
 admin.get("/leads", async (c) => {
-  const limit = Math.min(Math.max(Number(c.req.query("limit") ?? 100) || 100, 1), 500);
-  const leads = await c.get("store").listLeads(limit);
+  const { page, pageSize, skip } = pageParams((k) => c.req.query(k), 20, 100);
+  const wanted = c.req.query("status");
+  if (wanted && wanted !== "all" && !LEAD_STATUSES.includes(wanted as Lead["status"])) return c.json({ ok: false, error: "bad_request" }, 400);
+  const store = c.get("store");
+  const [{ items, total }, byStatus] = await Promise.all([
+    store.listLeadsPage({ status: wanted && wanted !== "all" ? (wanted as Lead["status"]) : undefined, skip, limit: pageSize }),
+    store.countLeadsByStatus(),
+  ]);
+  const counts = { ...byStatus, all: byStatus.new + byStatus.contacted + byStatus.closed };
   // The IP hash is only for rate limiting; editors never need it.
-  return c.json({ ok: true, items: leads.map(({ ipHash: _ipHash, ...lead }) => lead) });
+  return c.json({ ok: true, items: items.map(({ ipHash: _ipHash, ...lead }) => lead), total, page, pageSize, counts });
 });
 
 admin.patch("/leads/:id", async (c) => {

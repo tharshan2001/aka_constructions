@@ -18,6 +18,10 @@ export type ContentDoc = { name: string; source: "database" | "seed"; data: unkn
 export type Revision = { updatedAt: string; updatedBy: string };
 export type Lead = { id: string; name: string; phone: string; service: string; interest: string; source: string; status: "new" | "contacted" | "closed"; note?: string; createdAt: string };
 
+/** A server-side page: `total` counts every match, not just this page. */
+export type Page<T> = { items: T[]; total: number; page: number; pageSize: number };
+export type LeadCounts = { all: number; new: number; contacted: number; closed: number };
+
 export type MediaItem = { name: string; size: number; url: string };
 export type Uploaded = { url: string; name: string; size: number; existed: boolean };
 
@@ -53,14 +57,15 @@ export const api = {
   getContent: (name: string) => request<ContentDoc>(`/content/${name}`),
   saveContent: (name: string, data: unknown, expectedUpdatedAt: string | null) =>
     request<{ updatedAt: string }>(`/content/${name}`, send("PUT", { data, expectedUpdatedAt })),
-  revisions: (name: string) => request<{ items: Revision[] }>(`/content/${name}/revisions`).then((r) => r.items),
+  revisions: (name: string, page = 1, pageSize = 10) => request<Page<Revision>>(`/content/${name}/revisions?page=${page}&pageSize=${pageSize}`),
   restore: (name: string, revisionUpdatedAt: string, expectedUpdatedAt: string | null) =>
     request<{ updatedAt: string }>(`/content/${name}/restore`, send("POST", { revisionUpdatedAt, expectedUpdatedAt })),
-  leads: () => request<{ items: Lead[] }>("/leads").then((r) => r.items),
+  leads: (opts: { page?: number; pageSize?: number; status?: Lead["status"] | "all" } = {}) =>
+    request<Page<Lead> & { counts: LeadCounts }>(`/leads?page=${opts.page ?? 1}&pageSize=${opts.pageSize ?? 20}&status=${opts.status ?? "all"}`),
   setLeadStatus: (id: string, status: Lead["status"]) => request<{ ok: true }>(`/leads/${id}`, send("PATCH", { status })),
   setLeadNote: (id: string, note: string) => request<{ ok: true }>(`/leads/${id}`, send("PATCH", { note })),
   lastPublish: () => request<{ last: { at: string; by: string } | null }>("/publish").then((r) => r.last),
-  media: () => request<{ items: MediaItem[] }>("/media").then((r) => r.items),
+  media: (page = 1, pageSize = 24) => request<Page<MediaItem>>(`/media?page=${page}&pageSize=${pageSize}`),
   uploadMedia: (blob: Blob, name: string) => {
     const form = new FormData();
     form.set("file", blob, name);

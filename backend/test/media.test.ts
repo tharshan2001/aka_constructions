@@ -121,6 +121,14 @@ describe("GET /api/admin/media", () => {
     expect(body.items.map((i) => i.name)).toEqual(["b-22222222.jpg", "a-11111111.webp"]);
     expect(body.items[0].url).toBe("/uploads/b-22222222.jpg");
   });
+  it("pages the list on the server", async () => {
+    const files = Array.from({ length: 5 }, (_, i) => ({ name: `p${i}-1111111${i}.webp`, size: 1, type: "file" }));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(files))));
+    const res = await app.request("/api/admin/media?page=2&pageSize=2", { headers: { origin: ORIGIN } }, ENV);
+    const body = (await res.json()) as { items: { name: string }[]; total: number; page: number };
+    expect(body).toMatchObject({ total: 5, page: 2 });
+    expect(body.items.map((i) => i.name)).toEqual(["p2-11111112.webp", "p1-11111111.webp"]);
+  });
   it("is an empty list when the folder does not exist yet", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
     expect(((await (await list()).json()) as { items: unknown[] }).items).toEqual([]);

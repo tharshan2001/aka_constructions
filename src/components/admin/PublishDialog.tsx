@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { api, ApiError } from "@/lib/admin-api";
 import { withBase } from "@/lib/asset";
-import { SECTIONS } from "./nav";
+import { docTitle } from "./nav";
 import type { Dashboard } from "./useDashboard";
 
 type Notice = { tone: "problem" | "wait"; text: string };
@@ -32,7 +32,7 @@ export function PublishDialog({ data, children }: { data: Dashboard; children: R
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const titles = data.pending.map((name) => SECTIONS.find((s) => s.name === name)?.title ?? name);
+  const titles = data.pending.map(docTitle);
 
   async function publish() {
     setBusy(true);

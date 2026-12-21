@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, Phone, RefreshCw, StickyNote } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -11,13 +11,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "./PageHeader";
+import { Pager } from "./Pager";
 import { STATUSES, STATUS_LABEL, dateTime, telHref, timeAgo } from "./format";
-import { api, type Lead } from "@/lib/admin-api";
+import { api, type Lead, type LeadCounts, type Page } from "@/lib/admin-api";
 
 const DAY = 24 * 60 * 60 * 1000;
-
-/** New requests first, then the newest. */
-export const byUrgency = (a: Lead, b: Lead) => (a.status === "new" ? 0 : 1) - (b.status === "new" ? 0 : 1) || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
 
 export function CallButton({ lead, className }: { lead: Lead; className?: string }) {
   return (
@@ -98,33 +96,61 @@ function LeadNote({ lead, onSaved }: { lead: Lead; onSaved: (note: string) => vo
 }
 
 type Filter = "all" | Lead["status"];
+const PAGE_SIZE = 20;
+type Loaded = Page<Lead> & { counts: LeadCounts };
 
 export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
-  const [leads, setLeads] = useState<Lead[] | null>(null);
+  const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  const [page, setPage] = useState(1);
+  const [fetching, setFetching] = useState(false);
   const [now] = useState(() => Date.now());
 
   const [attempt, setAttempt] = useState(0);
+  // The server does the filtering and slicing; the previous page stays on screen while the next one loads.
   useEffect(() => {
     let live = true;
     api
-      .leads()
-      .then((items) => {
+      .leads({ page, pageSize: PAGE_SIZE, status: filter })
+      .then((next) => {
         if (!live) return;
-        setLeads(items);
-        setError(null);
+        const lastPage = Math.max(1, Math.ceil(next.total / PAGE_SIZE));
+        // The last request on a page moved to another status: step back to a page that still exists.
+        if (page > lastPage) setPage(lastPage);
+        else {
+          setData(next);
+          setError(null);
+        }
+        setFetching(false);
       })
-      .catch((e) => live && setError(e instanceof Error ? e.message : "Could not load quote requests."));
+      .catch((e) => {
+        if (!live) return;
+        setError(e instanceof Error ? e.message : "Could not load quote requests.");
+        setFetching(false);
+      });
     return () => {
       live = false;
     };
-  }, [attempt]);
-  const load = () => setAttempt((n) => n + 1);
+  }, [attempt, page, filter]);
+  const load = () => {
+    setFetching(true);
+    setAttempt((n) => n + 1);
+  };
+  const goPage = (next: number) => {
+    setFetching(true);
+    setPage(next);
+    document.getElementById("page-scroll")?.scrollTo({ top: 0 });
+  };
+  const changeFilter = (next: Filter) => {
+    setFetching(true);
+    setPage(1);
+    setFilter(next);
+  };
 
   async function setStatus(lead: Lead, status: Lead["status"], undoing = false) {
-    const before = leads;
-    setLeads((all) => all?.map((l) => (l.id === lead.id ? { ...l, status } : l)) ?? null);
+    const before = data;
+    setData((d) => (d ? { ...d, items: d.items.map((l) => (l.id === lead.id ? { ...l, status } : l)) } : d));
     try {
       await api.setLeadStatus(lead.id, status);
       // One toast per request (the id replaces an earlier one), with Undo because a mis-picked status is easy to make.
@@ -135,8 +161,10 @@ export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
           action: { label: "Undo", onClick: () => void setStatus({ ...lead, status }, lead.status, true) },
         });
       onChanged?.();
+      // Counts, tab membership and the new-first order may all have changed, so fetch this page again.
+      load();
     } catch {
-      setLeads(before);
+      setData(before);
       toast.error(`Could not update ${lead.name}. Nothing changed.`, {
         id: `lead-${lead.id}`,
         duration: 8000,
@@ -144,12 +172,9 @@ export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
       });
     }
   }
-  const setNote = (lead: Lead, note: string) => setLeads((all) => all?.map((l) => (l.id === lead.id ? { ...l, note } : l)) ?? null);
+  const setNote = (lead: Lead, note: string) => setData((d) => (d ? { ...d, items: d.items.map((l) => (l.id === lead.id ? { ...l, note } : l)) } : d));
 
-  const sorted = useMemo(() => [...(leads ?? [])].sort(byUrgency), [leads]);
-  const shown = filter === "all" ? sorted : sorted.filter((l) => l.status === filter);
-
-  if (error) {
+  if (error && !data) {
     return (
       <Alert variant="destructive">
         <AlertTitle>Could not load quote requests</AlertTitle>
@@ -162,9 +187,10 @@ export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
       </Alert>
     );
   }
-  if (!leads) return <Skeleton className="h-64 w-full" aria-label="Loading" />;
+  if (!data) return <Skeleton className="h-64 w-full" aria-label="Loading" />;
 
-  const count = (s: Filter) => (s === "all" ? leads.length : leads.filter((l) => l.status === s).length);
+  const { counts } = data;
+  const shown = data.items;
   const waiting = (lead: Lead) => lead.status === "new" && now - new Date(lead.createdAt).getTime() > DAY;
   const when = (lead: Lead) => (
     <time dateTime={lead.createdAt} title={dateTime(lead.createdAt)} className={waiting(lead) ? "font-medium text-destructive" : undefined}>
@@ -176,93 +202,103 @@ export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
     <div>
       <PageHeader
         title="Quote requests"
-        description={leads.length === 0 ? "People who ask for a quote on the website appear here." : `${count("new")} new of ${leads.length}. Call new requests first, then mark them as contacted.`}
+        description={counts.all === 0 ? "People who ask for a quote on the website appear here." : `${counts.new} new of ${counts.all}. Call new requests first, then mark them as contacted.`}
       >
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => {
               const download = api.exportLeads();
               toast.promise(download, { loading: "Preparing the spreadsheet…", success: "Spreadsheet downloaded.", error: (e) => (e instanceof Error ? e.message : "Download failed.") });
-            }} disabled={leads.length === 0}>
+            }} disabled={counts.all === 0}>
             <Download /> Download spreadsheet
           </Button>
-          <Button variant="outline" size="sm" onClick={load}>
-            <RefreshCw /> Refresh
+          <Button variant="outline" size="sm" onClick={load} disabled={fetching}>
+            <RefreshCw className={fetching ? "animate-spin" : undefined} /> Refresh
           </Button>
         </div>
       </PageHeader>
 
-      {leads.length === 0 ? (
+      {error && (
+        <Alert variant="destructive" className="mb-4">
+          <AlertTitle>Could not refresh</AlertTitle>
+          <AlertDescription>{error} The list below may be out of date.</AlertDescription>
+        </Alert>
+      )}
+
+      {counts.all === 0 ? (
         <p className="rounded-lg border bg-card p-10 text-center text-sm text-muted-foreground">No quote requests yet. They appear here when someone fills in the quote form.</p>
       ) : (
         <>
-          <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)} className="mb-4">
+          <Tabs value={filter} onValueChange={(v) => changeFilter(v as Filter)} className="mb-4">
             <TabsList>
               {(["all", ...STATUSES] as Filter[]).map((f) => (
                 <TabsTrigger key={f} value={f} className="min-h-9">
-                  {f === "all" ? "All" : STATUS_LABEL[f]} <span className="ml-1.5 tabular-nums text-muted-foreground">{count(f)}</span>
+                  {f === "all" ? "All" : STATUS_LABEL[f]} <span className="ml-1.5 tabular-nums text-muted-foreground">{counts[f]}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
           </Tabs>
 
-          {shown.length === 0 ? (
-            <p className="rounded-lg border bg-card p-10 text-center text-sm text-muted-foreground">Nothing here. Every request is in another tab.</p>
-          ) : (
-            <>
-              <ul className="grid gap-3 md:hidden">
-                {shown.map((lead) => (
-                  <li key={lead.id} className={`grid gap-3 rounded-lg border p-4 ${lead.status === "new" ? "bg-accent/60" : "bg-card"}`}>
-                    <div className="grid gap-1">
-                      <p className="font-medium">{lead.name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {lead.service}
-                        {lead.interest ? ` · ${lead.interest}` : ""}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{when(lead)}</p>
-                    </div>
-                    <CallButton lead={lead} className="justify-self-start" />
-                    <StatusSelect lead={lead} onChange={(status) => setStatus(lead, status)} />
-                    <LeadNote key={lead.note ?? ""} lead={lead} onSaved={(note) => setNote(lead, note)} />
-                  </li>
-                ))}
-              </ul>
-              <div className="hidden rounded-lg border bg-card md:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Received</TableHead>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Phone</TableHead>
-                      <TableHead>Service</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Note</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {shown.map((lead) => (
-                      <TableRow key={lead.id} className={lead.status === "new" ? "bg-accent/60 hover:bg-accent" : undefined}>
-                        <TableCell className="whitespace-nowrap">{when(lead)}</TableCell>
-                        <TableCell className="font-medium">{lead.name}</TableCell>
-                        <TableCell>
-                          <CallButton lead={lead} />
-                        </TableCell>
-                        <TableCell>
+          <div className={fetching ? "opacity-60 transition-opacity" : "transition-opacity"} aria-busy={fetching}>
+            {shown.length === 0 ? (
+              <p className="rounded-lg border bg-card p-10 text-center text-sm text-muted-foreground">Nothing here. Every request is in another tab.</p>
+            ) : (
+              <>
+                <ul className="grid gap-3 md:hidden">
+                  {shown.map((lead) => (
+                    <li key={lead.id} className={`grid gap-3 rounded-lg border p-4 ${lead.status === "new" ? "bg-accent/60" : "bg-card"}`}>
+                      <div className="grid gap-1">
+                        <p className="font-medium">{lead.name}</p>
+                        <p className="text-sm text-muted-foreground">
                           {lead.service}
-                          {lead.interest ? <span className="block text-muted-foreground">{lead.interest}</span> : null}
-                        </TableCell>
-                        <TableCell>
-                          <StatusSelect lead={lead} onChange={(status) => setStatus(lead, status)} />
-                        </TableCell>
-                        <TableCell className="min-w-44">
-                          <LeadNote key={lead.note ?? ""} lead={lead} onSaved={(note) => setNote(lead, note)} />
-                        </TableCell>
+                          {lead.interest ? ` · ${lead.interest}` : ""}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{when(lead)}</p>
+                      </div>
+                      <CallButton lead={lead} className="justify-self-start" />
+                      <StatusSelect lead={lead} onChange={(status) => setStatus(lead, status)} />
+                      <LeadNote key={lead.note ?? ""} lead={lead} onSaved={(note) => setNote(lead, note)} />
+                    </li>
+                  ))}
+                </ul>
+                <div className="hidden rounded-lg border bg-card md:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Received</TableHead>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Phone</TableHead>
+                        <TableHead>Service</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Note</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </>
-          )}
+                    </TableHeader>
+                    <TableBody>
+                      {shown.map((lead) => (
+                        <TableRow key={lead.id} className={lead.status === "new" ? "bg-accent/60 hover:bg-accent" : undefined}>
+                          <TableCell className="whitespace-nowrap">{when(lead)}</TableCell>
+                          <TableCell className="font-medium">{lead.name}</TableCell>
+                          <TableCell>
+                            <CallButton lead={lead} />
+                          </TableCell>
+                          <TableCell>
+                            {lead.service}
+                            {lead.interest ? <span className="block text-muted-foreground">{lead.interest}</span> : null}
+                          </TableCell>
+                          <TableCell>
+                            <StatusSelect lead={lead} onChange={(status) => setStatus(lead, status)} />
+                          </TableCell>
+                          <TableCell className="min-w-44">
+                            <LeadNote key={lead.note ?? ""} lead={lead} onSaved={(note) => setNote(lead, note)} />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>
+            )}
+          </div>
+          <Pager className="mt-4" page={data.page} pageSize={data.pageSize} total={data.total} onPage={goPage} noun="requests" busy={fetching} />
           <p className="mt-4 text-xs text-muted-foreground">Requests are removed automatically after 12 months. Download the spreadsheet first if you want to keep them.</p>
         </>
       )}

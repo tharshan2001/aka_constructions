@@ -14,6 +14,16 @@ export class MemoryStore implements Store {
   async listLeads(limit: number) {
     return [...this.leads].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, limit);
   }
+  async listLeadsPage({ status, skip, limit }: { status?: Lead["status"]; skip: number; limit: number }) {
+    const rows = this.leads.filter((l) => !status || l.status === status);
+    rows.sort((a, b) => (a.status === "new" ? 0 : 1) - (b.status === "new" ? 0 : 1) || b.createdAt.getTime() - a.createdAt.getTime());
+    return { items: rows.slice(skip, skip + limit), total: rows.length };
+  }
+  async countLeadsByStatus() {
+    const counts = { new: 0, contacted: 0, closed: 0 };
+    for (const l of this.leads) counts[l.status] += 1;
+    return counts;
+  }
   async updateLeadStatus(id: string, status: Lead["status"]) {
     const lead = this.leads.find((l) => l.id === id);
     if (!lead) return false;
@@ -44,8 +54,14 @@ export class MemoryStore implements Store {
     this.content.set(name, doc);
     return doc;
   }
-  async listRevisions(name: string, limit: number) {
-    return this.revisions.filter((r) => r.name === name).reverse().slice(0, limit);
+  async listRevisions(name: string, limit: number, skip = 0) {
+    return this.revisions.filter((r) => r.name === name).reverse().slice(skip, skip + limit);
+  }
+  async countRevisions(name: string) {
+    return this.revisions.filter((r) => r.name === name).length;
+  }
+  async getRevision(name: string, updatedAt: Date) {
+    return this.revisions.find((r) => r.name === name && r.updatedAt.getTime() === updatedAt.getTime()) ?? null;
   }
   async exportAll(revisionsPerName: number) {
     const content = [...this.content.values()].filter((d) => !d.name.startsWith("_"));

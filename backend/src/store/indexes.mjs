@@ -7,5 +7,6 @@ export async function ensureIndexes(db) {
   await leads.createIndex({ createdAt: 1 }, { expireAfterSeconds: LEAD_TTL_SECONDS });
   await leads.createIndex({ ipHash: 1, createdAt: -1 });
   await leads.createIndex({ phone: 1, createdAt: -1 });
+  await leads.createIndex({ status: 1, createdAt: -1 }); // status tabs on the dashboard
   await db.collection("revisions").createIndex({ name: 1, savedAt: -1 });
 }

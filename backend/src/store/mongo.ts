@@ -53,6 +53,22 @@ export class MongoStore implements Store {
     const rows = await (await this.leads()).find({}).sort({ createdAt: -1 }).limit(limit).toArray();
     return rows.map(({ _id, ...lead }) => ({ ...(lead as Lead), id: String(_id) }));
   }
+  async listLeadsPage({ status, skip, limit }: { status?: Lead["status"]; skip: number; limit: number }) {
+    const col = await this.leads();
+    const filter = status ? { status } : {};
+    const total = await col.countDocuments(filter);
+    // New requests first, then newest. A computed rank keeps this a single indexed-friendly query.
+    const rows = await col
+      .aggregate([{ $match: filter }, { $addFields: { rank: { $cond: [{ $eq: ["$status", "new"] }, 0, 1] } } }, { $sort: { rank: 1, createdAt: -1, _id: -1 } }, { $skip: skip }, { $limit: limit }])
+      .toArray();
+    return { items: rows.map(({ _id, rank: _rank, ...lead }) => ({ ...(lead as unknown as Lead), id: String(_id) })), total };
+  }
+  async countLeadsByStatus() {
+    const rows = await (await this.leads()).aggregate([{ $group: { _id: "$status", n: { $sum: 1 } } }]).toArray();
+    const counts = { new: 0, contacted: 0, closed: 0 };
+    for (const row of rows) if (row._id in counts) counts[row._id as Lead["status"]] = row.n as number;
+    return counts;
+  }
   async updateLeadStatus(id: string, status: Lead["status"]) {
     if (!ObjectId.isValid(id)) return false;
     const result = await (await this.leads()).updateOne({ _id: new ObjectId(id) } as never, { $set: { status } });
@@ -97,9 +113,16 @@ export class MongoStore implements Store {
     return { name, data, updatedAt, updatedBy: by };
   }
 
-  async listRevisions(name: string, limit: number): Promise<ContentDoc[]> {
-    const rows = await (await this.revisionCol()).find({ name }).sort({ savedAt: -1 }).limit(limit).toArray();
+  async listRevisions(name: string, limit: number, skip = 0): Promise<ContentDoc[]> {
+    const rows = await (await this.revisionCol()).find({ name }).sort({ savedAt: -1 }).skip(skip).limit(limit).toArray();
     return rows.map((r) => ({ name, data: r.data, updatedAt: r.updatedAt, updatedBy: r.updatedBy }));
+  }
+  async countRevisions(name: string) {
+    return (await this.revisionCol()).countDocuments({ name });
+  }
+  async getRevision(name: string, updatedAt: Date): Promise<ContentDoc | null> {
+    const row = await (await this.revisionCol()).findOne({ name, updatedAt });
+    return row ? { name, data: row.data, updatedAt: row.updatedAt, updatedBy: row.updatedBy } : null;
   }
 
   async exportAll(revisionsPerName: number) {

@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/sidebar";
 import { withBase } from "@/lib/asset";
 import { nameFromEmail } from "./format";
-import { SECTIONS, hrefFor, type View } from "./nav";
+import { SECTIONS, SETTINGS_PARTS, hrefFor, type View } from "./nav";
 
 type Props = { view: View; email: string; newLeads: number; pending: Set<string>; pendingCount: number };
 
@@ -108,6 +108,27 @@ export function AppSidebar({ view, email, newLeads, pending, pendingCount }: Pro
           </SidebarGroupContent>
         </SidebarGroup>
 
+        <SidebarGroup>
+          <SidebarGroupLabel>
+            Company & pages{pending.has("settings") && <span className="ml-2 text-xs font-medium text-sidebar-primary">Unpublished</span>}
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {SETTINGS_PARTS.map(({ id, title, icon: Icon }) => {
+                const active = view.kind === "content" && view.name === "settings" && view.part === id;
+                return (
+                  <SidebarMenuItem key={id}>
+                    <SidebarMenuButton asChild isActive={active} tooltip={title}>
+                      <a href={hrefFor({ kind: "content", name: "settings", part: id })} onClick={choose} aria-current={active ? "page" : undefined}>
+                        <Icon /> <span>{title}</span>
+                      </a>
+                    </SidebarMenuButton>
+                                      </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
         </nav>
       </SidebarContent>
 

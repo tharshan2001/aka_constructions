@@ -7,7 +7,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { withBase } from "@/lib/asset";
-import { api, ApiError, type MediaItem } from "@/lib/admin-api";
+import { api, ApiError, type MediaItem, type Page } from "@/lib/admin-api";
+import { Pager } from "./Pager";
 import { localPreviews, prepareImage } from "@/lib/image-prepare";
 
 export const previewSrc = (url: string) => localPreviews.get(url) ?? withBase(url);
@@ -25,11 +26,15 @@ export function Thumb({ url, className = "" }: { url: string; className?: string
   return <img src={previewSrc(url)} alt="" className={`object-cover ${className}`} onError={() => setFailed(true)} />;
 }
 
+const PAGE_SIZE = 24;
 const kb = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
 /** Upload new images and browse the ones already stored. With onSelect, clicking an image picks it. */
 export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void }) {
-  const [items, setItems] = useState<MediaItem[] | null>(null);
+  const [list, setList] = useState<Page<MediaItem> | null>(null);
+  const [page, setPage] = useState(1);
+  const [fetching, setFetching] = useState(false);
+  const items = list?.items ?? null;
   const [problem, setProblem] = useState<"not_configured" | string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -40,20 +45,26 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
   useEffect(() => {
     let live = true;
     api
-      .media()
-      .then((list) => {
+      .media(page, PAGE_SIZE)
+      .then((next) => {
         if (!live) return;
-        setItems(list);
-        setProblem(null);
+        const lastPage = Math.max(1, Math.ceil(next.total / PAGE_SIZE));
+        if (page > lastPage) setPage(lastPage);
+        else {
+          setList(next);
+          setProblem(null);
+        }
+        setFetching(false);
       })
       .catch((error) => {
         if (!live) return;
+        setFetching(false);
         setProblem(error instanceof ApiError && error.code === "media_not_configured" ? "not_configured" : error instanceof Error ? error.message : "Could not load images.");
       });
     return () => {
       live = false;
     };
-  }, [attempt]);
+  }, [attempt, page]);
 
   async function upload(files: FileList | File[]) {
     const list = [...files];
@@ -70,6 +81,8 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
         if (result.existed) toast.info(`${file.name} was already uploaded, so nothing changed.`);
         else toast.success(`Uploaded ${file.name} (${kb(result.size)}). It goes live on the next Publish.`);
       }
+      // New photos are listed first, so go back to the first page to show them.
+      setPage(1);
       setAttempt((n) => n + 1);
       if (last && onSelect && list.length === 1) onSelect(last);
     } catch (error) {
@@ -137,7 +150,8 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
       ) : items.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">No uploaded images yet.</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+        <>
+        <ul className={`grid grid-cols-2 gap-3 transition-opacity sm:grid-cols-3 md:grid-cols-4 ${fetching ? "opacity-60" : ""}`} aria-busy={fetching}>
           {items.map((item) => {
             const body = (
               <>
@@ -159,6 +173,18 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
             );
           })}
         </ul>
+        <Pager
+          page={list!.page}
+          pageSize={list!.pageSize}
+          total={list!.total}
+          noun="photos"
+          busy={fetching}
+          onPage={(next) => {
+            setFetching(true);
+            setPage(next);
+          }}
+        />
+        </>
       )}
     </div>
   );

@@ -14,9 +14,10 @@ import { PublishDialog } from "./PublishDialog";
 import { SchemaForm, humanize } from "./SchemaForm";
 import { setDirty } from "./dirty";
 import { dateTime, nameFromEmail, timeAgo } from "./format";
-import { SECTIONS } from "./nav";
+import { Pager } from "./Pager";
+import { SECTIONS, SETTINGS_PARTS, hrefFor, type SettingsPart } from "./nav";
 import type { Dashboard } from "./useDashboard";
-import { api, ApiError, type ContentDoc, type Revision } from "@/lib/admin-api";
+import { api, ApiError, type ContentDoc, type Page, type Revision } from "@/lib/admin-api";
 import { withBase } from "@/lib/asset";
 
 const when = (iso: string | null) => (iso ? dateTime(iso) : "never");
@@ -40,7 +41,7 @@ export function friendly(message: string): string {
   return message;
 }
 
-export function ContentEditor({ name, data }: { name: string; data: Dashboard }) {
+export function ContentEditor({ name, part, data }: { name: string; part?: SettingsPart; data: Dashboard }) {
   const [doc, setDoc] = useState<ContentDoc | null>(null);
   const [draft, setDraft] = useState<unknown>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -153,11 +154,30 @@ export function ContentEditor({ name, data }: { name: string; data: Dashboard })
   }
   if (!doc) return <Skeleton className="h-96 w-full" aria-label="Loading" />;
 
-  const section = SECTIONS.find((x) => x.name === name);
+  /** The settings page that holds a failing field, when it is not the one open now. */
+  const elsewhere = (path: string) => {
+    if (!part) return null;
+    const found = SETTINGS_PARTS.find((x) => x.keys.includes(path.split(".")[0]));
+    return found && found.id !== part ? found : null;
+  };
+  // A settings page shows only its own fields of the one saved document; edits are merged back into the whole.
+  function formFor() {
+    const keys = part ? SETTINGS_PARTS.find((x) => x.id === part)?.keys : undefined;
+    const whole = (draft ?? {}) as Record<string, unknown>;
+    const props = doc!.schema.properties ?? {};
+    if (!keys) return <SchemaForm schema={doc!.schema} value={draft} onChange={setDraft} path="" label={humanize(name)} errors={errors} />;
+    if (keys.length === 1) {
+      const key = keys[0];
+      return <SchemaForm schema={props[key]} value={whole[key]} onChange={(next) => setDraft({ ...whole, [key]: next })} path={key} label="" errors={errors} />;
+    }
+    const sub = { ...doc!.schema, properties: Object.fromEntries(keys.map((k) => [k, props[k]])) };
+    return <SchemaForm schema={sub} value={whole} onChange={(next) => setDraft({ ...whole, ...(next as object) })} path="" label={humanize(name)} errors={errors} />;
+  }
+  const section = part ? SETTINGS_PARTS.find((x) => x.id === part) : SECTIONS.find((x) => x.name === name);
   const waiting = !dirty && data.pending.includes(name as never);
   // A page that is just one list needs no outer frame: the entries are the cards.
   const flat = Object.values(doc.schema.properties ?? {}).every((p) => p.type === "array");
-  const form = <SchemaForm schema={doc.schema} value={draft} onChange={setDraft} path="" label={humanize(name)} errors={errors} />;
+  const form = formFor();
 
   return (
     <div>
@@ -195,6 +215,14 @@ export function ContentEditor({ name, data }: { name: string; data: Dashboard })
                 {Object.entries(errors).slice(0, 6).map(([path, message]) => (
                   <li key={path}>
                     {path.split(".").map((p) => (/^\d+$/.test(p) ? `#${Number(p) + 1}` : p === "items" ? humanize(name) : humanize(p))).join(" › ")}: {message}
+                    {elsewhere(path) && (
+                      <>
+                        {" "}
+                        <a className="underline underline-offset-2" href={hrefFor({ kind: "content", name: "settings", part: elsewhere(path)!.id })}>
+                          Open {elsewhere(path)!.title}
+                        </a>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -211,9 +239,9 @@ export function ContentEditor({ name, data }: { name: string; data: Dashboard })
         )}
       </div>
 
-      {/* Stays in view while scrolling a long form. */}
-      <div className="sticky bottom-4 z-10 mt-5">
-        <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/95 px-3 py-2 shadow-lg backdrop-blur sm:px-4 sm:py-3">
+      {/* Docked to the bottom of the scroll area while a long form scrolls. */}
+      <div className="sticky bottom-0 z-10 mt-6 border-t bg-background py-3">
+        <div className="flex items-center justify-between gap-2">
           <p className="min-w-0 text-sm text-muted-foreground" aria-live="polite">
             {saving ? (
               "Saving…"
@@ -257,13 +285,22 @@ export function ContentEditor({ name, data }: { name: string; data: Dashboard })
 
 function History_({ name, current, onRestored, disabled }: { name: string; current: string | null; onRestored: () => void; disabled: boolean }) {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<Revision[] | null>(null);
+  const [list, setList] = useState<Page<Revision> | null>(null);
+  const [page, setPage] = useState(1);
   const [busy, setBusy] = useState<string | null>(null);
+  const items = list?.items ?? null;
 
   useEffect(() => {
     if (!open) return;
-    api.revisions(name).then(setItems).catch(() => setItems([]));
-  }, [open, name]);
+    let live = true;
+    api
+      .revisions(name, page, 8)
+      .then((next) => live && setList(next))
+      .catch(() => live && setList({ items: [], total: 0, page: 1, pageSize: 8 }));
+    return () => {
+      live = false;
+    };
+  }, [open, name, page]);
 
   async function restore(revision: Revision) {
     setBusy(revision.updatedAt);
@@ -283,7 +320,10 @@ function History_({ name, current, onRestored, disabled }: { name: string; curre
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (next) setItems(null);
+        if (next) {
+          setList(null);
+          setPage(1);
+        }
         setOpen(next);
       }}
     >
@@ -316,6 +356,7 @@ function History_({ name, current, onRestored, disabled }: { name: string; curre
             ))}
           </ul>
         )}
+        {list && <Pager page={list.page} pageSize={list.pageSize} total={list.total} noun="versions" onPage={setPage} />}
       </DialogContent>
     </Dialog>
   );

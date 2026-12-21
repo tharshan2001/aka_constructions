@@ -8,10 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CallButton, byUrgency } from "./LeadsPanel";
+import { CallButton } from "./LeadsPanel";
 import { PageHeader } from "./PageHeader";
 import { PublishDialog } from "./PublishDialog";
-import { SECTIONS, hrefFor } from "./nav";
+import { EDIT_LINKS, docTitle, hrefFor } from "./nav";
 import { STATUS_LABEL, dateTime, nameFromEmail, timeAgo } from "./format";
 import type { Dashboard } from "./useDashboard";
 
@@ -51,9 +51,9 @@ function BackupLine({ data }: { data: Dashboard }) {
 
 export function Overview({ data, email }: { data: Dashboard; email: string }) {
   const { leads, content, pending } = data;
-  const fresh = leads?.filter((l) => l.status === "new").length ?? 0;
-  const recent = [...(leads ?? [])].sort(byUrgency).slice(0, 5);
-  const titles = pending.map((name) => SECTIONS.find((s) => s.name === name)?.title ?? name);
+  const fresh = data.leadCounts?.new ?? 0;
+  const recent = leads ?? [];
+  const titles = pending.map(docTitle);
 
   return (
     <div className="grid gap-6">
@@ -65,7 +65,7 @@ export function Overview({ data, email }: { data: Dashboard; email: string }) {
             <div className="flex min-w-0 items-center gap-3">
               <Inbox className="size-5 shrink-0 text-primary" aria-hidden="true" />
               <div className="text-sm">
-                {!leads ? <Skeleton className="h-5 w-48" /> : fresh > 0 ? <><strong className="font-semibold">{fresh} new quote request{fresh === 1 ? "" : "s"}</strong> waiting for a call.</> : "No new quote requests. You are all caught up."}
+                {!data.leadCounts ? <Skeleton className="h-5 w-48" /> : fresh > 0 ? <><strong className="font-semibold">{fresh} new quote request{fresh === 1 ? "" : "s"}</strong> waiting for a call.</> : "No new quote requests. You are all caught up."}
               </div>
             </div>
             <Button variant={fresh > 0 ? "default" : "outline"} size="sm" asChild>
@@ -134,10 +134,10 @@ export function Overview({ data, email }: { data: Dashboard; email: string }) {
           <CardDescription>Pick a section. Changes go live when you publish.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-1 sm:grid-cols-2">
-          {SECTIONS.map(({ name, title, description, icon: Icon }) => (
+          {EDIT_LINKS.map(({ key, doc, view, title, description, icon: Icon }) => (
             <a
-              key={name}
-              href={hrefFor({ kind: "content", name })}
+              key={key}
+              href={hrefFor(view)}
               className="group flex min-h-11 min-w-0 items-center gap-3 rounded-md p-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary">
@@ -146,7 +146,7 @@ export function Overview({ data, email }: { data: Dashboard; email: string }) {
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 text-sm font-medium">
                   {title}
-                  {pending.includes(name) && <span className="rounded bg-accent px-1.5 text-xs font-medium text-primary">Unpublished</span>}
+                  {pending.includes(doc) && <span className="rounded bg-accent px-1.5 text-xs font-medium text-primary">Unpublished</span>}
                 </span>
                 <span className="block truncate text-xs text-muted-foreground">{description}</span>
               </span>

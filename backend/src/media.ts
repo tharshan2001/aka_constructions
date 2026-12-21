@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { Env } from "./env";
+import { pageParams } from "./paging";
 
 /** Same ceiling as the CI check in scripts/validate-content.mjs, so an upload can never fail the build. */
 export const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
@@ -54,14 +55,16 @@ media.get("/", async (c) => {
   if (!configured(c.env)) return c.json({ ok: false, error: "media_not_configured" }, 501);
   const ref = encodeURIComponent(c.env.GITHUB_REF || "main");
   const response = await github(c.env, `${FOLDER}?ref=${ref}`).catch(() => null);
-  if (response?.status === 404) return c.json({ ok: true, items: [] });
+  if (response?.status === 404) return c.json({ ok: true, items: [], total: 0, page: 1, pageSize: 24 });
   if (!response?.ok) return c.json({ ok: false, error: "storage_unavailable" }, 502);
   const files = (await response.json()) as { name: string; size: number; type: string }[];
   const items = files
     .filter((f) => f.type === "file" && /\.(webp|jpe?g|png)$/i.test(f.name))
     .map((f) => ({ name: f.name, size: f.size, url: `/uploads/${f.name}` }))
     .reverse();
-  return c.json({ ok: true, items });
+  // GitHub lists the whole folder in one reply (up to 1,000 files), so the Worker slices it into pages.
+  const { page, pageSize, skip } = pageParams((k) => c.req.query(k), 24, 100);
+  return c.json({ ok: true, items: items.slice(skip, skip + pageSize), total: items.length, page, pageSize });
 });
 
 media.post("/", async (c) => {

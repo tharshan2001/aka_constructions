@@ -30,6 +30,9 @@ export interface Store {
   ensureIndexes(): Promise<void>;
   addLead(lead: Lead): Promise<void>;
   listLeads(limit: number): Promise<Lead[]>;
+  /** One page of leads, new ones first and then newest first; `status` narrows to one status. `total` counts every match. */
+  listLeadsPage(opts: { status?: Lead["status"]; skip: number; limit: number }): Promise<{ items: Lead[]; total: number }>;
+  countLeadsByStatus(): Promise<Record<Lead["status"], number>>;
   /** Returns false when no lead has that id. */
   updateLeadStatus(id: string, status: Lead["status"]): Promise<boolean>;
   /** Returns false when no lead has that id. */
@@ -39,7 +42,10 @@ export interface Store {
   getContent(name: string): Promise<ContentDoc | null>;
   /** Optimistic lock: fails with ConflictError if expectedUpdatedAt no longer matches. Keeps a revision. */
   putContent(name: string, data: unknown, by: string, expectedUpdatedAt: Date | null): Promise<ContentDoc>;
-  listRevisions(name: string, limit: number): Promise<ContentDoc[]>;
+  /** Newest first. `skip` pages through older versions. */
+  listRevisions(name: string, limit: number, skip?: number): Promise<ContentDoc[]>;
+  countRevisions(name: string): Promise<number>;
+  getRevision(name: string, updatedAt: Date): Promise<ContentDoc | null>;
   /** Everything editors saved, for backups: current content plus the newest revisions of each section. Internal "_" records are left out. */
   exportAll(revisionsPerName: number): Promise<{ content: ContentDoc[]; revisions: ContentDoc[] }>;
   /** Round-trip timings for the go/no-go spike (docs/backend-plan.md section 5). */

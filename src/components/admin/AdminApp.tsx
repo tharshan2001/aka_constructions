@@ -22,7 +22,7 @@ import { Overview } from "./Overview";
 import { PublishDialog } from "./PublishDialog";
 import { PublishPanel } from "./PublishPanel";
 import { isDirty, setDirty } from "./dirty";
-import { SECTIONS, hrefFor, parseHash, type View } from "./nav";
+import { SECTIONS, SETTINGS_PARTS, hrefFor, parseHash, type View } from "./nav";
 import { useDashboard } from "./useDashboard";
 
 function subscribe(onChange: () => void) {
@@ -60,7 +60,7 @@ export function AdminApp() {
   // Each page sets its own tab title. After a page change, focus moves to the page heading (once it exists) so keyboard and screen reader users start at the top.
   useEffect(() => {
     document.title = `${titleFor(view)} · Site dashboard`;
-    window.scrollTo({ top: 0 });
+    document.getElementById("page-scroll")?.scrollTo({ top: 0 });
     if (firstView.current) {
       firstView.current = false;
       return;
@@ -89,15 +89,15 @@ export function AdminApp() {
   }
 
   const signedIn = email !== null;
-  const newLeads = data.leads?.filter((l) => l.status === "new").length ?? 0;
+  const newLeads = data.leadCounts?.new ?? 0;
   const wide = view.kind === "leads";
 
   return (
     <TooltipProvider delayDuration={200}>
-      <SidebarProvider>
+      <SidebarProvider className="h-svh min-h-0 overflow-hidden">
         <AppSidebar view={view} email={email ?? ""} newLeads={newLeads} pending={new Set(data.pending)} pendingCount={data.pending.length} />
-        <SidebarInset className="min-w-0 bg-secondary/40">
-          <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+        <SidebarInset className="h-svh min-h-0 min-w-0 overflow-hidden bg-secondary/40">
+          <header className="z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80">
             <SidebarTrigger className="-ml-1 size-11 md:size-7" />
             <Separator orientation="vertical" className="mr-2 h-4" />
             <Crumbs view={view} />
@@ -121,7 +121,10 @@ export function AdminApp() {
               )}
             </div>
           </header>
-          <div id="page" className={`mx-auto w-full p-4 pb-28 sm:p-6 sm:pb-28 lg:p-8 lg:pb-28 ${wide ? "max-w-5xl" : "max-w-4xl"}`}>
+          {/* Same pattern as the Ebee admin: the shell is one screen tall, the padding stays put and only the scroll region inside it moves, so docked action bars stay in view. */}
+          <div className="flex min-h-0 flex-1 flex-col px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">
+          <div id="page-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div id="page" className={`mx-auto w-full pb-6 ${wide ? "max-w-5xl" : "max-w-4xl"}`}>
             {!signedIn ? (
               <div aria-busy="true" className="grid gap-4">
                 <Skeleton className="h-8 w-56" />
@@ -138,9 +141,11 @@ export function AdminApp() {
                   </>
                 )}
                 {view.kind === "publish" && <PublishPanel data={data} />}
-                {view.kind === "content" && <ContentEditor key={view.name} name={view.name} data={data} />}
+                {view.kind === "content" && <ContentEditor key={`${view.name}/${view.part ?? ""}`} name={view.name} part={view.part} data={data} />}
               </>
             )}
+          </div>
+          </div>
           </div>
         </SidebarInset>
         <LeaveGuard />
@@ -203,6 +208,7 @@ function titleFor(view: View) {
   if (view.kind === "leads") return "Quote requests";
   if (view.kind === "media") return "Images";
   if (view.kind === "publish") return "Publish";
+  if (view.part) return SETTINGS_PARTS.find((p) => p.id === view.part)?.title ?? "Settings";
   return SECTIONS.find((s) => s.name === view.name)?.title ?? "Content";
 }
 

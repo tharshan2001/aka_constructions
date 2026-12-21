@@ -36,6 +36,21 @@ describe.each(makers)("Store contract: %s", (_name, make) => {
     expect(list.map((l) => l.name).slice(0, 2)).toEqual(["new", "old"]);
   });
 
+  it("pages leads (new first) and counts them by status", async () => {
+    await store.addLead(lead({ name: "page-a", status: "contacted", createdAt: new Date(Date.now() - 3000) }));
+    await store.addLead(lead({ name: "page-b", status: "new", createdAt: new Date(Date.now() - 2000) }));
+    await store.addLead(lead({ name: "page-c", status: "new", createdAt: new Date(Date.now() - 1000) }));
+    const all = await store.listLeadsPage({ skip: 0, limit: 100 });
+    const mine = all.items.filter((l) => l.name.startsWith("page-")).map((l) => l.name);
+    expect(mine).toEqual(["page-c", "page-b", "page-a"]);
+    const news = await store.listLeadsPage({ status: "new", skip: 0, limit: 1 });
+    expect(news.items).toHaveLength(1);
+    expect(news.total).toBeGreaterThanOrEqual(2);
+    const counts = await store.countLeadsByStatus();
+    expect(counts.new).toBeGreaterThanOrEqual(2);
+    expect(counts.contacted).toBeGreaterThanOrEqual(1);
+  });
+
   it("saves a note on a lead and reports unknown ids", async () => {
     await store.addLead(lead({ name: "noted" }));
     const [saved] = await store.listLeads(10);
@@ -67,6 +82,14 @@ describe.each(makers)("Store contract: %s", (_name, make) => {
     expect(revs).toHaveLength(1);
     expect(revs[0].data).toEqual({ items: [1] });
     expect(revs[0].updatedBy).toBe("ann");
+    // paging and lookup by version
+    await store.putContent("services", { items: [1, 2, 3] }, "cy", v2.updatedAt);
+    expect(await store.countRevisions("services")).toBe(2);
+    expect(await store.listRevisions("services", 1, 0)).toHaveLength(1);
+    expect(await store.listRevisions("services", 1, 1)).toHaveLength(1);
+    expect(await store.listRevisions("services", 1, 2)).toHaveLength(0);
+    expect((await store.getRevision("services", v1.updatedAt))?.data).toEqual({ items: [1] });
+    expect(await store.getRevision("services", new Date(0))).toBeNull();
   });
 
   it("exports content and recent revisions, without internal records", async () => {
