@@ -1,15 +1,28 @@
 # AKA API (Cloudflare Worker + MongoDB Atlas)
 
-Implements docs/backend-plan.md. Today: data layer, quote API, admin API (src/admin.ts) and the local half
-of the Phase 0 spike. The admin UI is the site's /manage page. Build bridge and media are not built yet.
+Implements docs/backend-plan.md: data layer, quote API, admin API (`src/admin.ts`), image upload (`src/media.ts`),
+nightly backup (`src/backup.ts`). The admin UI is the site's /manage page; the build bridge is `scripts/pull-content.mjs`.
 
 ## Admin API (`/api/admin/*`, editors only)
-Every request needs a valid Cloudflare Access JWT for an email in `ADMIN_EMAILS`; changes also need an allowed
-`Origin`. Local dev: set `STORE=memory` and `ADMIN_DEV_EMAIL=you@local.test` in `.dev.vars` (ignored with a real DB).
-`GET /me`, `GET /content`, `GET|PUT /content/:name` (PUT needs `expectedUpdatedAt`, 409 on conflict),
-`GET /content/:name/revisions`, `POST /content/:name/restore`, `GET /leads`, `PATCH /leads/:id`,
-`GET|POST /publish` (needs `DEPLOY_HOOK_URL`; one build per 5 minutes).
-Secrets/vars: `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ADMIN_EMAILS`, `DEPLOY_HOOK_URL`.
+Every request needs a valid Cloudflare Access token for an email in `ADMIN_EMAILS` (setup: `docs/access-setup.md`);
+changes (PUT, POST, PATCH) also need an allowed `Origin`. Local dev: set `STORE=memory` and
+`ADMIN_DEV_EMAIL=you@local.test` in `.dev.vars` (ignored when a real database is configured).
+
+| Route | What it does |
+|---|---|
+| `GET /me` | The signed-in editor's email |
+| `GET /content`, `GET /content/:name` | List sections; read one with its schema, source, `updatedAt`, `updatedBy` |
+| `PUT /content/:name` | Save. Body `{ data, expectedUpdatedAt }`; 400 with field errors, 409 if someone saved first |
+| `GET /content/:name/revisions`, `POST /content/:name/restore` | History and restore (saved as a new version) |
+| `GET /leads`, `PATCH /leads/:id` | Quote requests (no IP hash); update `status` and/or `note` (max 500 characters) |
+| `GET /export/leads` | Quote requests as a CSV (spreadsheet formulas neutralised) |
+| `GET /media`, `POST /media` | List uploaded images; upload one (JPG/PNG/WebP, 1.5 MB, committed to `public/uploads/`) |
+| `GET /publish`, `POST /publish` | Last publish; start a build (one per 5 minutes) |
+| `GET /backup`, `POST /backup` | Last backup result; run a backup now |
+
+Public: `GET /api/health`, `POST /api/quote`. The nightly cron (03:00 UTC) pings the database and runs the backup.
+
+Settings: see the table in `docs/deploy.md`. Backend design and risks: `docs/backend-plan.md`.
 
 ```
 backend/
@@ -17,7 +30,7 @@ backend/
   src/store/            Store interface + MemoryStore (tests/dev) + MongoStore (production)
   src/spam.ts           origin check, IP hashing, Turnstile verification
   scripts/seed.mjs      loads ../content/*.json into MongoDB and creates indexes
-  test/                 27 tests; the store tests also run against a real MongoDB
+  test/                 75 tests; the store tests also run against a real MongoDB
 ../shared/              zod schemas shared with the website (content shape, quote rules)
 ```
 

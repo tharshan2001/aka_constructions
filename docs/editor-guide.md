@@ -1,5 +1,8 @@
 # Editing the AKA Construction Works website
 
+> This page describes the older Decap CMS at `/admin/`. The new dashboard at `/manage` is described in
+> `docs/dashboard-guide.md`.
+
 You don't need to touch any code. Everything is edited at **`<site address>/admin/`**.
 
 ## Log in

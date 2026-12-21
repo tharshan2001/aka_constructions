@@ -49,11 +49,12 @@ Editors save content in MongoDB; every site build copies it into `content/*.json
    connection string as the GitHub secret `CONTENT_MONGODB_URI`. When this secret exists, the production
    deploy FAILS if the database cannot be read or the saved content is invalid, so the live site stays on its
    last good version. Without it, builds use the committed `content/*.json`. Pull requests never get it.
-2. **Cloudflare Access.** Zero Trust -> Access -> Applications: protect the site's `/manage*` and the API's
-   `/api/admin/*`. Copy the team domain and the application's Audience tag.
+2. **Cloudflare Access.** Follow `docs/access-setup.md` end to end. It needs a custom domain so the site and
+   the API share one hostname (`example.com/manage` and `example.com/api/admin`); on separate `pages.dev` and
+   `workers.dev` addresses the sign-in cookie is not sent to the API.
 3. **Worker secrets** (kept across deploys; run from `backend/`):
-   `npx wrangler secret put ACCESS_TEAM_DOMAIN` (like `team.cloudflareaccess.com`), `ACCESS_AUD`,
-   `ADMIN_EMAILS` (comma-separated editor emails).
+   `npx wrangler secret put ACCESS_TEAM_DOMAIN` (like `team.cloudflareaccess.com`, no `https://`), `ACCESS_AUD`,
+   `ADMIN_EMAILS` (comma-separated editor emails; must match the Access policy).
 4. **Publish button.** Create a fine-grained GitHub token for this one repository with only
    "Actions: Read and write". Then `npx wrangler secret put GITHUB_REPO` (`owner/repo`) and
    `npx wrangler secret put GITHUB_DISPATCH_TOKEN`. Publish then starts the "Deploy site" workflow
@@ -76,6 +77,28 @@ Worker)**. Then set `forms.endpoint` in `content/settings.json` to
 `https://aka-api.<your-subdomain>.workers.dev/api/quote`, and add your real site origin to
 `ALLOWED_ORIGINS` in `backend/wrangler.jsonc` if you use a custom domain.
 
+## Settings reference
+
+| Name | Where | Needed for |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub secrets | Deploying the site and the Worker |
+| `MONGODB_URI` | GitHub secret, pushed to the Worker | The API's database user (`site_api`) |
+| `IP_SALT` | GitHub secret, pushed to the Worker | Hashing visitor IPs (never stored raw) |
+| `CONTENT_MONGODB_URI` | GitHub secret | Build-time read-only database user (`site_build`) |
+| `CONTENT_REQUIRE_DB` | set by `deploy-site.yml` | Makes production builds fail rather than fall back to committed content |
+| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ADMIN_EMAILS` | Worker secrets | Dashboard sign-in (`docs/access-setup.md`) |
+| `GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN` | Worker secrets | Publish button (token: Actions read/write) |
+| `GITHUB_MEDIA_TOKEN` | Worker secret | Image uploads and nightly backups (token: Contents read/write) |
+| `DEPLOY_HOOK_URL` | Worker secret (optional) | Publish through a hook instead of GitHub |
+| `GITHUB_WORKFLOW`, `GITHUB_REF` | Worker vars (optional) | Workflow file (default `deploy-site.yml`) and branch (default `main`) |
+| `TURNSTILE_SECRET` | Worker secret (optional) | CAPTCHA check on the quote form |
+| `ALLOWED_ORIGINS` | `backend/wrangler.jsonc` | Browser origins allowed to call the API and make changes |
+| `STORE`, `ADMIN_DEV_EMAIL` | `backend/.dev.vars` only | Local development; never set in production |
+| `NEXT_PUBLIC_API_URL` | build env (optional) | Only if the API is on a different hostname; leave empty for the same-origin setup |
+
+Where to read next: `docs/access-setup.md` (sign-in), `docs/dashboard-guide.md` (for editors),
+`docs/restore.md` (backups and restore), `docs/backend-plan.md` (design and risks).
+
 ## Security notes (what is already built in)
 - **Least privilege:** workflows default to read-only permissions; only the deploy jobs get
   `deployments: write`. The Cloudflare token can edit Pages and Workers on one account, nothing else.
@@ -85,6 +108,8 @@ Worker)**. Then set `forms.endpoint` in `content/settings.json` to
 - **Browser protections:** `public/_headers` sets a strict Content-Security-Policy, HSTS, no framing,
   no MIME sniffing, a locked-down Permissions-Policy, and long caching for hashed assets. `/admin/*`
   gets its own policy and is `noindex` and `no-store`.
+- **Dashboard sign-in:** Cloudflare Access in front, and the Worker verifies the Access token (signature,
+  audience, issuer, expiry) and an email allow-list on every admin call. Changes also need an allowed origin.
 - **API protections:** origin allow-list, input validation, honeypot, per-IP rate limit (IPs are
   stored only as salted hashes), duplicate suppression, and an optional Turnstile check.
 - **Supply chain:** Dependabot updates npm packages and the actions themselves. Actions are pinned

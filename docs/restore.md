@@ -9,7 +9,7 @@ up, or is more than 2 days old. **Back up now** runs one immediately.
 
 Not included, on purpose:
 - **Quote requests** (names and phone numbers). The repository may be public, so personal data stays out of
-  it. Download them any time from the dashboard: Quote requests -> **Export CSV**. They are deleted from the
+  it. Download them any time from the dashboard: Quote requests -> **Download spreadsheet**. They are deleted from the
   database after 12 months automatically.
 - **Images.** They are already files in `public/uploads/` in git.
 - **Secrets.** They live only in GitHub and Cloudflare.
