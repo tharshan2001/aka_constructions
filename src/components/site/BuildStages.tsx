@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { BuildModel } from "@/lib/build-model-scene";
+import { drawBackdrop } from "@/lib/build-backdrop-renderer";
 import { PHASES, drawBuildStage, phaseIndex } from "@/lib/build-stage-renderer";
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
@@ -15,6 +16,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export function BuildStages() {
   const section = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const backdrop = useRef<HTMLCanvasElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const hud = useRef<HTMLDivElement>(null);
   const copy = useRef<HTMLDivElement>(null);
@@ -28,7 +30,9 @@ export function BuildStages() {
     const cv = canvas.current;
     if (!root || !cv) return;
     const ctx = cv.getContext("2d");
-    if (!ctx) return;
+    const bd = backdrop.current;
+    const bdCtx = bd?.getContext("2d");
+    if (!ctx || !bd || !bdCtx) return;
 
     const accent =
       getComputedStyle(root)
@@ -84,6 +88,9 @@ export function BuildStages() {
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bd.width = cv.width;
+      bd.height = cv.height;
+      bdCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       size = { w, h };
       model?.resize(w, h);
       fitModel();
@@ -97,6 +104,7 @@ export function BuildStages() {
       const next = clamp01(-rect.top / scrollable);
       if (next === progress) return;
       progress = next;
+      drawBackdrop(bdCtx, size.w, size.h, next, accent);
       if (model) model.render(next);
       else drawBuildStage(ctx, size.w, size.h, next, accent);
 
@@ -163,10 +171,15 @@ export function BuildStages() {
     >
       <div className="sticky top-0 flex h-[100svh] min-h-[540px] w-full items-center justify-center overflow-hidden">
         <canvas
+          ref={backdrop}
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full"
+        />
+        <canvas
           ref={canvas}
           role="img"
           aria-label="Model of a building going up in four stages, from foundation to handover"
-          className="block h-full w-full"
+          className="relative block h-full w-full"
         />
         <div
           ref={host}

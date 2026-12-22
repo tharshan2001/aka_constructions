@@ -80,18 +80,7 @@ export function drawBuildStage(
   const a = (alpha: number) => `rgba(${accent}, ${alpha})`;
   ctx.clearRect(0, 0, w, h);
 
-  const bg = ctx.createRadialGradient(
-    w * 0.5,
-    h * 0.45,
-    20,
-    w * 0.5,
-    h * 0.5,
-    Math.max(w, h) * 0.72,
-  );
-  bg.addColorStop(0, "#162033");
-  bg.addColorStop(1, "#0b1120");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
+  // The scenery is painted by drawBackdrop on a canvas behind this one, so this layer stays transparent.
 
   // The camera slowly orbits the site. On a tall phone screen the model sits a little higher and smaller.
   const portrait = h > w;
