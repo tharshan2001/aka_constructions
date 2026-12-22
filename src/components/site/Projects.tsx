@@ -6,6 +6,9 @@ import { useSite } from "@/components/site/SiteProvider";
 import { useContent } from "@/components/site/ContentProvider";
 import { useParallax } from "@/hooks/use-parallax";
 
+/** How far each card drifts per pixel of scroll. Mixed signs and sizes so neighbours move against each other. */
+const SPEEDS = [0.06, -0.08, 0.05, -0.06];
+
 export function Projects() {
   const { projects } = useContent();
   const { openQuote, openProject } = useSite();
@@ -13,7 +16,10 @@ export function Projects() {
   useParallax(grid);
 
   return (
-    <section id="projects" className="bg-charcoal py-16 lg:py-24">
+    <section
+      id="projects"
+      className="overflow-x-clip bg-charcoal py-16 lg:py-28"
+    >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
@@ -39,33 +45,49 @@ export function Projects() {
           </button>
         </div>
 
+        {/* Two big columns. Every second card sits lower, and each card drifts at its own speed as you scroll (useParallax). */}
         <div
           ref={grid}
-          className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid grid-cols-1 items-start gap-10 md:grid-cols-2 lg:gap-16"
         >
-          {projects.map((project) => (
-            <div key={project.id} data-parallax className="h-full">
+          {projects.map((project, index) => (
+            <div
+              key={project.id}
+              data-parallax
+              data-speed={SPEEDS[index % SPEEDS.length]}
+              className={index % 2 === 1 ? "md:mt-20" : undefined}
+            >
               <button
                 type="button"
                 onClick={() => openProject(project)}
-                className="group flex h-full flex-col overflow-hidden rounded-xl border border-charcoal-border bg-charcoal-card text-left transition-all duration-300 hover:border-brand/70"
+                className="group block w-full text-left"
               >
-                <div className="relative h-48 overflow-hidden bg-charcoal-deep">
+                <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-charcoal-border bg-charcoal-deep transition-colors duration-300 group-hover:border-brand/70">
                   <img
                     loading="lazy"
                     decoding="async"
                     src={project.image}
                     alt={project.title}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
+                  <span className="absolute left-4 top-4 rounded border border-brand/40 bg-charcoal-deep/85 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-brand backdrop-blur-md">
+                    {project.category}
+                  </span>
                 </div>
-                <div className="flex flex-1 flex-col justify-between p-4">
-                  <h3 className="font-display text-base font-bold text-white transition-colors group-hover:text-brand">
-                    {project.title}
-                  </h3>
-                  <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    {project.category} · {project.location}
-                  </p>
+                <div className="mt-5 flex items-baseline justify-between gap-4">
+                  <div className="min-w-0">
+                    <h3 className="font-display text-2xl font-semibold text-white transition-colors group-hover:text-brand sm:text-3xl">
+                      {project.title}
+                    </h3>
+                    <p className="mt-1 font-mono text-xs uppercase text-slate-400">
+                      {[project.area, project.timeline, project.location]
+                        .filter(Boolean)
+                        .join(" • ")}
+                    </p>
+                  </div>
+                  <span className="shrink-0 font-mono text-xs uppercase tracking-[0.16em] text-brand">
+                    View →
+                  </span>
                 </div>
               </button>
             </div>

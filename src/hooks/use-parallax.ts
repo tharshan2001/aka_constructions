@@ -2,14 +2,14 @@
 
 import { useEffect, type RefObject } from "react";
 
-/** Largest shift in px. Cards in one grid row sit side by side, so this only staggers them; it can never make rows overlap. */
-const MAX_SHIFT = 10;
-/** Shift per pixel between the grid's centre and the screen's centre. Neighbours drift the opposite way. */
-const SPEED = 0.018;
+/** Largest shift in px, so a card can never wander into the one above or below it. */
+const MAX_SHIFT = 56;
+/** Used for a child that has no `data-speed`: shift per pixel between the grid's centre and the screen's centre. */
+const FALLBACK_SPEED = 0.05;
 
 /**
- * Gentle depth for a grid: every child marked `data-parallax` drifts a few pixels against its neighbour as the
- * grid scrolls past. Styles are written straight to the elements (no React state while scrolling), the work only
+ * Depth for a grid: every child marked `data-parallax` drifts at its own `data-speed` (px per px of scroll,
+ * negative to go the other way), so neighbours slide against each other as the grid scrolls past. Styles are written straight to the elements (no React state while scrolling), the work only
  * runs while the grid is on screen, and it is off on phones and for visitors who asked for less motion.
  * Put the marker on a wrapper, never on an element that has its own transform or transition.
  */
@@ -34,13 +34,15 @@ export function useParallax(ref: RefObject<HTMLElement | null>) {
 
     const paint = () => {
       frame = 0;
+      // A frame queued just before the screen got narrow (or motion got switched off) must not undo the reset.
+      if (!wide.matches || reduced.matches) return;
       const rect = root.getBoundingClientRect();
       const away = rect.top + rect.height / 2 - window.innerHeight / 2;
       items().forEach((el, index) => {
-        const shift = Math.max(
-          -MAX_SHIFT,
-          Math.min(MAX_SHIFT, away * SPEED * (index % 2 === 0 ? 1 : -1)),
-        );
+        const speed =
+          Number(el.dataset.speed) ||
+          (index % 2 === 0 ? FALLBACK_SPEED : -FALLBACK_SPEED);
+        const shift = Math.max(-MAX_SHIFT, Math.min(MAX_SHIFT, away * speed));
         el.style.willChange = "transform";
         el.style.transform = `translate3d(0, ${shift.toFixed(1)}px, 0)`;
       });
@@ -61,7 +63,11 @@ export function useParallax(ref: RefObject<HTMLElement | null>) {
         window.removeEventListener("resize", schedule);
         listening = false;
       }
-      if (!wide.matches || reduced.matches) reset();
+      if (!wide.matches || reduced.matches) {
+        if (frame) cancelAnimationFrame(frame);
+        frame = 0;
+        reset();
+      }
     };
 
     const watcher = new IntersectionObserver(
