@@ -2,9 +2,10 @@
 
 import { Icon } from "@/components/icons";
 import { useSite } from "@/components/site/SiteProvider";
-import { settings } from "@/lib/data/settings";
+import { useContent } from "@/components/site/ContentProvider";
 
 export function CtaBanner() {
+  const { settings } = useContent();
   const { openQuote } = useSite();
 
   return (

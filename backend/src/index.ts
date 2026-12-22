@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import { makeQuoteSchema } from "../../shared/quote-schema.mjs";
 import services from "../../content/services.json";
 import { admin } from "./admin";
+import { publicContent } from "./public-content";
 import { runBackup } from "./backup";
 import type { Env } from "./env";
 import { allowedOrigin, hashIp, safeEqual, verifyTurnstile } from "./spam";
@@ -36,6 +37,7 @@ app.use(
 );
 
 app.route("/api/admin", admin);
+app.route("/api/content", publicContent);
 
 app.get("/api/health", (c) => c.json({ ok: true, store: c.env.STORE === "memory" ? "memory" : "mongo" }));
 

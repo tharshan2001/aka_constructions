@@ -1,7 +1,9 @@
+"use client";
+
 import { Icon } from "@/components/icons";
 import type { IconName } from "@/components/icons";
 import { Logo } from "@/components/site/Logo";
-import { settings } from "@/lib/data/settings";
+import { useContent } from "@/components/site/ContentProvider";
 
 const quickLinks = [
   { label: "Home", href: "#home" },
@@ -29,17 +31,18 @@ const companyLinks = [
 ];
 
 // Profile addresses are edited in the CMS (Settings > Footer > Social links). Empty ones are not shown.
-const socialIcons: { key: keyof typeof settings.footer.social; label: string; icon: IconName; filled?: boolean }[] = [
+const socialIcons: { key: "facebook" | "instagram" | "linkedin" | "youtube"; label: string; icon: IconName; filled?: boolean }[] = [
   { key: "facebook", label: "Facebook", icon: "facebook", filled: true },
   { key: "instagram", label: "Instagram", icon: "instagram" },
   { key: "linkedin", label: "LinkedIn", icon: "linkedin", filled: true },
   { key: "youtube", label: "YouTube", icon: "youtube", filled: true },
 ];
-const socials = socialIcons
-  .map((social) => ({ ...social, href: settings.footer.social[social.key] }))
-  .filter((social) => social.href);
 
 export function Footer({ base = "" }: { base?: string }) {
+  const { settings } = useContent();
+  const socials = socialIcons
+    .map((social) => ({ ...social, href: settings.footer.social[social.key] }))
+    .filter((social) => social.href);
   const to = (href: string) => (href.startsWith("#") ? `${base}${href}` : href);
   return (
     <footer id="footer" className="border-t border-charcoal-border bg-charcoal-deep text-slate-300">

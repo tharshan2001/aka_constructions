@@ -8,6 +8,7 @@ import { Hero } from "@/components/site/Hero";
 import { Process } from "@/components/site/Process";
 import { Projects } from "@/components/site/Projects";
 import { Services } from "@/components/site/Services";
+import { ContentProvider } from "@/components/site/ContentProvider";
 import { SiteProvider } from "@/components/site/SiteProvider";
 import { StatsStrip } from "@/components/site/StatsStrip";
 import { Testimonials } from "@/components/site/Testimonials";
@@ -15,22 +16,24 @@ import { Testimonials } from "@/components/site/Testimonials";
 export default function Home() {
   return (
     <div className="site-root min-h-screen bg-white">
-      <SiteProvider>
-        <Header />
-        <main>
-          <Hero />
-          <StatsStrip />
-          <Services />
-          <Projects />
-          <LazyHouseTimelapse />
-          <About />
-          <Process />
-          <Testimonials />
-          <GoogleReviews />
-          <CtaBanner />
-        </main>
-        <Footer />
-      </SiteProvider>
+      <ContentProvider>
+        <SiteProvider>
+          <Header />
+          <main>
+            <Hero />
+            <StatsStrip />
+            <Services />
+            <Projects />
+            <LazyHouseTimelapse />
+            <About />
+            <Process />
+            <Testimonials />
+            <GoogleReviews />
+            <CtaBanner />
+          </main>
+          <Footer />
+        </SiteProvider>
+      </ContentProvider>
     </div>
   );
 }

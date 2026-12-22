@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, ArrowRight, DatabaseBackup, Inbox, Loader2, Rocket } from "lucide-react";
+import { AlertTriangle, ArrowRight, DatabaseBackup, Inbox, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/admin-api";
 import { Badge } from "@/components/ui/badge";
@@ -10,8 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { CallButton } from "./LeadsPanel";
 import { PageFrame } from "./PageHeader";
-import { PublishDialog } from "./PublishDialog";
-import { EDIT_LINKS, docTitle, hrefFor } from "./nav";
+import { EDIT_LINKS, hrefFor } from "./nav";
 import { channelLabel } from "./format";
 import { STATUS_LABEL, dateTime, nameFromEmail, timeAgo } from "./format";
 import type { Dashboard } from "./useDashboard";
@@ -51,10 +50,9 @@ function BackupLine({ data }: { data: Dashboard }) {
 }
 
 export function Overview({ data, email }: { data: Dashboard; email: string }) {
-  const { leads, content, pending } = data;
+  const { leads } = data;
   const fresh = data.leadCounts?.new ?? 0;
   const recent = leads ?? [];
-  const titles = pending.map(docTitle);
 
   return (
     <PageFrame title={`Welcome back, ${nameFromEmail(email).split(" ")[0]}`} description="What needs you today.">
@@ -73,19 +71,6 @@ export function Overview({ data, email }: { data: Dashboard; email: string }) {
                 Open requests <ArrowRight />
               </a>
             </Button>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-            <div className="flex min-w-0 items-center gap-3">
-              <Rocket className="size-5 shrink-0 text-primary" aria-hidden="true" />
-              <div className="text-sm">
-                {!content ? <Skeleton className="h-5 w-48" /> : titles.length > 0 ? <><strong className="font-semibold">Unpublished changes:</strong> {titles.join(", ")}.</> : "The website has all your saved changes."}
-              </div>
-            </div>
-            <PublishDialog data={data}>
-              <Button variant={titles.length > 0 ? "default" : "outline"} size="sm">
-                Publish
-              </Button>
-            </PublishDialog>
           </div>
         </CardContent>
       </Card>
@@ -159,10 +144,10 @@ export function Overview({ data, email }: { data: Dashboard; email: string }) {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Edit the website</CardTitle>
-          <CardDescription>Pick a section. Changes go live when you publish.</CardDescription>
+          <CardDescription>Pick a section. Saved changes go live on the website within seconds.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-1 sm:grid-cols-2">
-          {EDIT_LINKS.map(({ key, doc, view, title, description, icon: Icon }) => (
+          {EDIT_LINKS.map(({ key, view, title, description, icon: Icon }) => (
             <a
               key={key}
               href={hrefFor(view)}
@@ -174,7 +159,6 @@ export function Overview({ data, email }: { data: Dashboard; email: string }) {
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 text-sm font-medium">
                   {title}
-                  {pending.includes(doc) && <span className="rounded bg-accent px-1.5 text-xs font-medium text-primary">Unpublished</span>}
                 </span>
                 <span className="block truncate text-xs text-muted-foreground">{description}</span>
               </span>

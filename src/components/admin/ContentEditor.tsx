@@ -10,7 +10,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageFrame } from "./PageHeader";
-import { PublishDialog } from "./PublishDialog";
 import { SchemaForm, humanize } from "./SchemaForm";
 import { setDirty } from "./dirty";
 import { dateTime, nameFromEmail, timeAgo } from "./format";
@@ -107,7 +106,7 @@ export function ContentEditor({ name, part, data }: { name: string; part?: Setti
       const result = await api.saveContent(name, draft, doc.updatedAt);
       setDoc({ ...doc, data: draft, source: "database", updatedAt: result.updatedAt, updatedBy: doc.updatedBy });
       data.reload();
-      toast.success(`${humanize(name)} saved. Publish when you want it on the website.`, { id: "save-result" });
+      toast.success(`${humanize(name)} saved. It is live on the website within a few seconds.`, { id: "save-result" });
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setConflict(true);
@@ -174,7 +173,6 @@ export function ContentEditor({ name, part, data }: { name: string; part?: Setti
     return <SchemaForm schema={sub} value={whole} onChange={(next) => setDraft({ ...whole, ...(next as object) })} path="" label={humanize(name)} errors={errors} />;
   }
   const section = part ? SETTINGS_PARTS.find((x) => x.id === part) : SECTIONS.find((x) => x.name === name);
-  const waiting = !dirty && data.pending.includes(name as never);
   // A page that is just one list needs no outer frame: the entries are the cards.
   const flat = Object.values(doc.schema.properties ?? {}).every((p) => p.type === "array");
   const form = formFor();
@@ -192,8 +190,6 @@ export function ContentEditor({ name, part, data }: { name: string; part?: Setti
               <>
                 Unsaved changes<span className="hidden sm:inline">. Save or discard them to use History.</span>
               </>
-            ) : waiting ? (
-              "Saved. Not on the website yet."
             ) : (
               "All changes saved."
             )}
@@ -205,13 +201,6 @@ export function ContentEditor({ name, part, data }: { name: string; part?: Setti
               </Button>
             )}
             <History_ name={name} current={doc.updatedAt} onRestored={() => { data.reload(); load(); }} disabled={dirty} />
-            {waiting && (
-              <PublishDialog data={data}>
-                <Button size="sm" variant="outline" className="min-h-11 sm:min-h-8">
-                  Publish
-                </Button>
-              </PublishDialog>
-            )}
             <Button size="sm" className="min-h-11 sm:min-h-8" onClick={save} disabled={!dirty || saving}>
               {saving ? <Loader2 className="animate-spin" /> : <Save />} {saving ? "Saving" : "Save"}
             </Button>

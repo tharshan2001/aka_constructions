@@ -3,10 +3,12 @@ import raw from "../../../content/settings.json";
 
 export type Settings = typeof raw;
 
-// Validated at build time by scripts/validate-content.mjs.
-export const settings: Settings = {
-  ...raw,
-  hero: { ...raw.hero, poster: withBase(raw.hero.poster) },
-  about: { ...raw.about, image: withBase(raw.about.image) },
-  cta: { ...raw.cta, image: withBase(raw.cta.image) },
-};
+export const buildSettings = (source: Settings): Settings => ({
+  ...source,
+  hero: { ...source.hero, poster: withBase(source.hero.poster) },
+  about: { ...source.about, image: withBase(source.about.image) },
+  cta: { ...source.cta, image: withBase(source.cta.image) },
+});
+
+// Validated at build time by scripts/validate-content.mjs. This is the copy built into the page.
+export const settings: Settings = buildSettings(raw);

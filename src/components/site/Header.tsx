@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { Logo } from "@/components/site/Logo";
-import { settings } from "@/lib/data/settings";
 import { useSite } from "@/components/site/SiteProvider";
+import { useContent } from "@/components/site/ContentProvider";
 
 // Same order as the sections on the page, so clicking down the list scrolls down the page.
 const navLinks = [
@@ -16,6 +16,7 @@ const navLinks = [
 ];
 
 export function Header() {
+  const { settings } = useContent();
   const { openQuote } = useSite();
   const [menuOpen, setMenuOpen] = useState(false);
   const [active, setActive] = useState("");

@@ -79,7 +79,7 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
         localPreviews.set(result.url, URL.createObjectURL(prepared.blob));
         last = result.url;
         if (result.existed) toast.info(`${file.name} was already uploaded, so nothing changed.`);
-        else toast.success(`Uploaded ${file.name} (${kb(result.size)}). It goes live on the next Publish.`);
+        else toast.success(`Uploaded ${file.name} (${kb(result.size)}). It appears on the website after the next site deployment.`);
       }
       // New photos are listed first, so go back to the first page to show them.
       setPage(1);
