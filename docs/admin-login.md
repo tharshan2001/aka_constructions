@@ -26,29 +26,26 @@ Worker                ->  checks signature and expiry, and that the editor is st
 
 ## Set it up (about 5 minutes)
 
-Run these from the repository root. Typing is hidden and nothing is sent anywhere.
+Run these from the repository root (not from `backend/`). The script asks for what it needs first, then hands the
+result straight to wrangler, so there is nothing to copy and paste. Typing a password is hidden.
 
-**1. Make a password entry for each editor.**
+**1. Store the session secret** (a random 48-character string made for you):
 ```bash
-npm run admin:user -- editor@example.com
-```
-It asks for a password twice (at least 12 characters; three or four random words work well) and prints one
-line like `editor@example.com=<salt>.<hash>`. Repeat for each editor.
-
-**2. Make the session secret.**
-```bash
-npm run admin:secret
+node scripts/admin-user.mjs set-secret
 ```
 
-**3. Store both on the Worker.** From the `backend/` folder; each command asks you to paste the value.
+**2. Store the editor list.** It asks for the password twice (at least 12 characters; three or four random words
+work well), then uploads only a hash of it. The password itself is never stored or shown.
 ```bash
-npx wrangler secret put ADMIN_USERS
+node scripts/admin-user.mjs set-user editor@example.com
 ```
-Paste every editor's line, separated by commas, with no spaces: `one@example.com=...,two@example.com=...`
-```bash
-npx wrangler secret put ADMIN_SESSION_SECRET
-```
-Secrets take effect immediately; no deploy is needed. Never paste them into chat, an issue or a file in the repo.
+This **replaces** the whole list. For several editors, run `node scripts/admin-user.mjs user <email>` once for
+each (it prints one line), join the lines with commas (`one@example.com=...,two@example.com=...`), and store the
+result with `npx wrangler secret put ADMIN_USERS --name aka-api`.
+
+Wrangler should answer "Success! Uploaded secret ...". Secrets take effect immediately; no deploy is needed. Never
+paste them into chat, an issue or a file in the repo. If you ever paste a value by hand, check the masked length
+wrangler shows: the session secret is 48 characters and one editor's line is about 84.
 
 **4. Check the dashboard knows where the API is.** The site build reads `NEXT_PUBLIC_API_URL`
 (`.github/workflows/deploy-site.yml` sets it to the Worker's `workers.dev` address, or to the repository
@@ -60,11 +57,11 @@ variable `API_URL` if you set one). Redeploy the site after changing it.
 
 | Task | How |
 |---|---|
-| Add an editor | `npm run admin:user -- new@example.com`, then run `npx wrangler secret put ADMIN_USERS` with the **full** list (old entries plus the new one). |
+| Add an editor | Make their line with `node scripts/admin-user.mjs user new@example.com`, then store the **full** list (the old lines plus the new one, comma separated) with `npx wrangler secret put ADMIN_USERS --name aka-api`. |
 | Remove an editor | Run `npx wrangler secret put ADMIN_USERS` with their line left out. They are locked out at once. |
-| Change a password | Make a new entry for that email with `npm run admin:user` and replace their old line in `ADMIN_USERS`. |
+| Change a password | With one editor: run `node scripts/admin-user.mjs set-user <email>` again. With several, make a new line and swap it into the list as above. |
 | Forgotten password | Same as changing it: the site owner sets a new one. There is no email reset. |
-| Sign everyone out | Run `npx wrangler secret put ADMIN_SESSION_SECRET` with a new value from `npm run admin:secret`. |
+| Sign everyone out | Run `node scripts/admin-user.mjs set-secret` again: it stores a new random secret. |
 | See who saved what | Each save records the editor's email (`updatedBy`) and appears in the section's History. |
 
 ## Troubleshooting
@@ -72,7 +69,7 @@ variable `API_URL` if you set one). Redeploy the site after changing it.
 | What you see | Likely cause |
 |---|---|
 | "That email and password do not match." | Wrong password or email, or the editor is not in `ADMIN_USERS`. Check that the entry's email is lower case and the line has no spaces around `=` or `,`. |
-| "Sign-in is not set up on the server yet" | `ADMIN_SESSION_SECRET` is missing or shorter than 32 characters. Use `npm run admin:secret`. |
+| "Sign-in is not set up on the server yet" | `ADMIN_SESSION_SECRET` is missing or shorter than 32 characters. Repeat step 1 of the setup. |
 | "Too many attempts. Wait 15 minutes" | The rate limit. Wait, or sign in from a different network. |
 | Signed in, then every page fails to load | The site was built without the right `NEXT_PUBLIC_API_URL`, or the page's address is not in `ALLOWED_ORIGINS` in `backend/wrangler.jsonc`. |
 | "Your session ended" after a while | Normal after 12 hours, or after the editor list or session secret changed. Sign in again. |

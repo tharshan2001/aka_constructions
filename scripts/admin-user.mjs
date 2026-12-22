@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// Makes the two secrets the dashboard login needs. Nothing is sent anywhere: the output is printed to your terminal.
+// Makes the two secrets the dashboard login needs and stores them on the Worker. Nothing else is sent anywhere.
 //
-//   npm run admin:user -- ed@example.com     asks for a password (typing is hidden) and prints one ADMIN_USERS entry
-//   npm run admin:secret                      prints a random ADMIN_SESSION_SECRET
+//   node scripts/admin-user.mjs set-secret              makes a random ADMIN_SESSION_SECRET and uploads it
+//   node scripts/admin-user.mjs set-user ed@example.com asks for a password (hidden) and uploads ADMIN_USERS
 //
-// Then store them on the Worker (paste when asked), from the backend folder:
-//   npx wrangler secret put ADMIN_USERS
-//   npx wrangler secret put ADMIN_SESSION_SECRET
-// ADMIN_USERS holds every editor, comma separated: entry1,entry2
+// `set-user` replaces the whole editor list. For several editors, use `user <email>` once per editor (it prints one
+// line each, prompts on stderr), join the lines with commas, and store the result with
+//   npx wrangler secret put ADMIN_USERS --name aka-api
+//   node scripts/admin-user.mjs secret | ...            prints just the value, for piping elsewhere
+import { spawn } from "node:child_process";
 import { webcrypto as crypto } from "node:crypto";
 
 const ITERATIONS = 100_000; // must match PBKDF2_ITERATIONS in backend/src/admin-auth.ts
@@ -24,11 +25,11 @@ async function pipedLines() {
 }
 
 function askHidden(question) {
-  process.stdout.write(question);
+  process.stderr.write(question);
   const stdin = process.stdin;
   if (!stdin.isTTY) {
     return pipedLines().then((lines) => {
-      process.stdout.write("\n");
+      process.stderr.write("\n");
       return lines.shift() ?? "";
     });
   }
@@ -43,7 +44,7 @@ function askHidden(question) {
         stdin.setRawMode(false);
         stdin.pause();
         stdin.off("data", onData);
-        process.stdout.write("\n");
+        process.stderr.write("\n");
         resolve(value);
       } else if (char === "\u007f") value = value.slice(0, -1);
       else value += char;
@@ -52,14 +53,28 @@ function askHidden(question) {
   });
 }
 
+// On a screen print a normal line; when piped, print the bare value with no trailing newline.
+const emit = (value) => process.stdout.write(process.stdout.isTTY ? `${value}\n` : value);
+
+/** Hands a value to `wrangler secret put` on its standard input, so it never appears on screen or in shell history. */
+function upload(name, value) {
+  return new Promise((resolve) => {
+    const child = spawn("npx", ["wrangler", "secret", "put", name, "--name", "aka-api"], { stdio: ["pipe", "inherit", "inherit"] });
+    child.stdin.end(value);
+    child.on("close", (code) => resolve(code ?? 1));
+  });
+}
+
 const command = process.argv[2] ?? "";
 
-if (command === "secret") {
-  console.log(b64url(crypto.getRandomValues(new Uint8Array(36))));
-} else if (command === "user") {
+if (command === "secret" || command === "set-secret") {
+  const secret = b64url(crypto.getRandomValues(new Uint8Array(36)));
+  if (command === "set-secret") process.exit(await upload("ADMIN_SESSION_SECRET", secret));
+  emit(secret);
+} else if (command === "user" || command === "set-user") {
   const email = (process.argv[3] ?? "").trim().toLowerCase();
   if (!/^[^\s@,=]+@[^\s@,=]+\.[^\s@,=]+$/.test(email)) {
-    console.error("Usage: npm run admin:user -- editor@example.com");
+    console.error("Usage: node scripts/admin-user.mjs set-user editor@example.com");
     process.exit(1);
   }
   const password = await askHidden(`Password for ${email} (min 12 characters, hidden): `);
@@ -74,8 +89,14 @@ if (command === "secret") {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: ITERATIONS }, key, 256);
-  console.log(`\nADMIN_USERS entry (the password is not in it):\n${email}=${b64url(salt)}.${b64url(new Uint8Array(bits))}`);
+  const entry = `${email}=${b64url(salt)}.${b64url(new Uint8Array(bits))}`;
+  if (command === "set-user") {
+    console.error("Password accepted. Uploading the hash (not the password) to the Worker...");
+    process.exit(await upload("ADMIN_USERS", entry));
+  }
+  console.error("Done. The entry below holds a hash, not your password.");
+  emit(entry);
 } else {
-  console.error("Use: admin-user.mjs user <email>   or   admin-user.mjs secret");
+  console.error("Use: admin-user.mjs set-user <email>   or   admin-user.mjs set-secret");
   process.exit(1);
 }
