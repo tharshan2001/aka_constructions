@@ -16,6 +16,7 @@ export function BuildStages() {
   const section = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const host = useRef<HTMLDivElement>(null);
+  const hud = useRef<HTMLDivElement>(null);
   const copy = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const percent = useRef<HTMLSpanElement>(null);
@@ -59,10 +60,21 @@ export function BuildStages() {
           slot.appendChild(created.dom);
           cv.style.visibility = "hidden";
           model = created;
+          fitModel();
           progress = -1;
           request();
         })
         .catch(() => {});
+    };
+
+    // Tell the model how much of the frame the readout (top) and the headline block (bottom) cover.
+    const fitModel = () => {
+      if (!model || !hud.current || !copy.current) return;
+      const top = cv.getBoundingClientRect().top;
+      model.setInsets(
+        hud.current.getBoundingClientRect().bottom - top + 12,
+        cv.clientHeight - (copy.current.getBoundingClientRect().top - top) + 12,
+      );
     };
 
     const measure = () => {
@@ -74,6 +86,7 @@ export function BuildStages() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       size = { w, h };
       model?.resize(w, h);
+      fitModel();
       progress = -1; // force a redraw
     };
 
@@ -177,7 +190,10 @@ export function BuildStages() {
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-charcoal-deep/60 via-transparent to-charcoal-deep/90" />
 
         {/* Live HUD */}
-        <div className="pointer-events-none absolute right-4 top-24 z-20 text-right sm:right-10">
+        <div
+          ref={hud}
+          className="pointer-events-none absolute right-4 top-24 z-20 text-right sm:right-10"
+        >
           <div className="inline-flex items-center gap-2.5 rounded-md border border-brand/40 bg-charcoal/90 px-3 py-2 backdrop-blur-md">
             <span className="h-2 w-2 animate-pulse rounded-full bg-brand" />
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-white sm:text-[11px]">
@@ -202,12 +218,12 @@ export function BuildStages() {
             <span className="h-0.5 w-6 bg-brand" />
             Structural sequence • Turnkey delivery
           </p>
-          <h2 className="font-display text-4xl font-bold leading-[1.04] tracking-tight text-white sm:text-6xl">
+          <h2 className="font-display text-4xl [@media(max-height:720px)]:text-3xl font-bold leading-[1.04] tracking-tight text-white sm:text-6xl">
             Engineered to Endure.
             <br />
             <span className="text-brand">Built on Schedule.</span>
           </h2>
-          <p className="mt-4 max-w-lg text-xs leading-relaxed text-slate-300 sm:text-sm">
+          <p className="mt-4 max-w-lg text-xs [@media(max-height:720px)]:hidden leading-relaxed text-slate-300 sm:text-sm">
             From excavation and structural frame to services integration and
             handover, every stage is planned, inspected and signed off before
             the next one starts.

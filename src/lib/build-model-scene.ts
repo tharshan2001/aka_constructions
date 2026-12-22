@@ -26,6 +26,8 @@ export type BuildModel = {
   /** The element to put in the page. */
   dom: HTMLCanvasElement;
   resize: (width: number, height: number) => void;
+  /** Pixels at the top and bottom of the frame that are covered by the header, readout and text. */
+  setInsets: (top: number, bottom: number) => void;
   render: (progress: number) => void;
   dispose: () => void;
 };
@@ -165,6 +167,8 @@ export function createBuildModel(
   plant.add(chillerA, chillerB);
   building.add(plant);
 
+  let insetTop = 0;
+  let insetBottom = 0;
   let w = width;
   let h = height;
   renderer.setSize(w, h);
@@ -210,7 +214,11 @@ export function createBuildModel(
     const portrait = h > w;
     const yaw = 0.2 + t * 1.15;
     const pitch = 0.34 - Math.sin(t * Math.PI) * 0.06;
-    const radius = portrait ? 68 : 52;
+    // On a tall screen, fit the tower into the free band between the readout and the headline.
+    const band = Math.max(160, h - insetTop - insetBottom);
+    const radius = portrait
+      ? Math.min(140, Math.max(40, (23.3 * h * 1.05) / band))
+      : 52;
     camera.position.set(
       Math.cos(yaw) * Math.cos(pitch) * radius,
       Math.sin(pitch) * radius + 4.2,
@@ -218,7 +226,8 @@ export function createBuildModel(
     );
     camera.lookAt(0, 7.4, 0);
     // Keep the model clear of the headline: right of centre on wide screens, above it on a phone.
-    if (portrait) camera.setViewOffset(w, h, 0, h * 0.14, w, h);
+    if (portrait)
+      camera.setViewOffset(w, h, 0, h / 2 - (insetTop + band / 2), w, h);
     else camera.setViewOffset(w, h, -w * 0.2, 0, w, h);
     renderer.render(scene, camera);
   };
@@ -228,6 +237,10 @@ export function createBuildModel(
   return {
     dom: renderer.domElement,
     resize,
+    setInsets: (top: number, bottom: number) => {
+      insetTop = top;
+      insetBottom = bottom;
+    },
     render,
     dispose: () => {
       geometries.forEach((g) => g.dispose());
