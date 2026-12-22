@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { BuildModel } from "@/lib/build-model-scene";
 import { PHASES, drawBuildStage, phaseIndex } from "@/lib/build-stage-renderer";
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
@@ -14,6 +15,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export function BuildStages() {
   const section = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const host = useRef<HTMLDivElement>(null);
   const copy = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const percent = useRef<HTMLSpanElement>(null);
@@ -37,6 +39,31 @@ export function BuildStages() {
     let progress = -1;
     let frame = 0;
     let onScreen = false;
+    let model: BuildModel | null = null;
+    let disposed = false;
+    let loading = false;
+
+    // The 3D model is fetched the first time the section is near the screen. Until it arrives (or if WebGL is
+    // missing) the 2D wireframe drawing is what shows.
+    const loadModel = () => {
+      if (loading) return;
+      loading = true;
+      import("@/lib/build-model-scene")
+        .then((m) => {
+          const slot = host.current;
+          if (disposed || !slot) return;
+          const created = m.createBuildModel(size.w, size.h, accent);
+          if (!created) return;
+          created.dom.style.cssText =
+            "position:absolute;inset:0;width:100%;height:100%";
+          slot.appendChild(created.dom);
+          cv.style.visibility = "hidden";
+          model = created;
+          progress = -1;
+          request();
+        })
+        .catch(() => {});
+    };
 
     const measure = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -46,6 +73,7 @@ export function BuildStages() {
       cv.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       size = { w, h };
+      model?.resize(w, h);
       progress = -1; // force a redraw
     };
 
@@ -56,7 +84,8 @@ export function BuildStages() {
       const next = clamp01(-rect.top / scrollable);
       if (next === progress) return;
       progress = next;
-      drawBuildStage(ctx, size.w, size.h, next, accent);
+      if (model) model.render(next);
+      else drawBuildStage(ctx, size.w, size.h, next, accent);
 
       if (bar.current) bar.current.style.width = `${Math.round(next * 100)}%`;
       if (percent.current)
@@ -88,6 +117,7 @@ export function BuildStages() {
         const visible = entry.isIntersecting;
         if (visible === onScreen) return;
         onScreen = visible;
+        if (visible) loadModel();
         if (visible) {
           window.addEventListener("scroll", request, { passive: true });
           request();
@@ -100,8 +130,10 @@ export function BuildStages() {
     io.observe(root);
 
     return () => {
+      disposed = true;
       io.disconnect();
       resize.disconnect();
+      model?.dispose();
       window.removeEventListener("scroll", request);
       if (frame) cancelAnimationFrame(frame);
     };
@@ -134,8 +166,13 @@ export function BuildStages() {
         <canvas
           ref={canvas}
           role="img"
-          aria-label="Wireframe of a building going up in four stages, from foundation to handover"
+          aria-label="Model of a building going up in four stages, from foundation to handover"
           className="block h-full w-full"
+        />
+        <div
+          ref={host}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-charcoal-deep/60 via-transparent to-charcoal-deep/90" />
 
