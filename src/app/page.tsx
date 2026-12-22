@@ -1,4 +1,6 @@
 import { LazyHouseTimelapse } from "@/components/build-sequence/LazyHouseTimelapse";
+import { BuildStages } from "@/components/site/BuildStages";
+import { InteriorsWipe } from "@/components/site/InteriorsWipe";
 import { About } from "@/components/site/About";
 import { CtaBanner } from "@/components/site/CtaBanner";
 import { GoogleReviews } from "@/components/site/GoogleReviews";
@@ -22,8 +24,10 @@ export default function Home() {
           <main>
             <Hero />
             <StatsStrip />
+            <BuildStages />
             <Services />
             <Projects />
+            <InteriorsWipe />
             <LazyHouseTimelapse />
             <About />
             <Process />

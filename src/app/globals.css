@@ -58,8 +58,9 @@
     scroll-margin-top: 80px;
   }
 
+  /* "clip" (not "hidden") so the page still has no sideways scroll but position: sticky keeps working. */
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
     font-family: var(--font-inter), Inter, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
