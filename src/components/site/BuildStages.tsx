@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BuildModel } from "@/lib/build-model-scene";
 import { PHASES, drawBuildStage, phaseIndex } from "@/lib/build-stage-renderer";
 
@@ -16,6 +16,7 @@ export function BuildStages() {
   const section = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const host = useRef<HTMLDivElement>(null);
+  const hud = useRef<HTMLDivElement>(null);
   const copy = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const percent = useRef<HTMLSpanElement>(null);
@@ -59,10 +60,21 @@ export function BuildStages() {
           slot.appendChild(created.dom);
           cv.style.visibility = "hidden";
           model = created;
+          fitModel();
           progress = -1;
           request();
         })
         .catch(() => {});
+    };
+
+    // Tell the model how much of the frame the readout (top) and the headline block (bottom) cover.
+    const fitModel = () => {
+      if (!model || !hud.current || !copy.current) return;
+      const top = cv.getBoundingClientRect().top;
+      model.setInsets(
+        hud.current.getBoundingClientRect().bottom - top + 12,
+        cv.clientHeight - (copy.current.getBoundingClientRect().top - top) + 12,
+      );
     };
 
     const measure = () => {
@@ -74,6 +86,7 @@ export function BuildStages() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       size = { w, h };
       model?.resize(w, h);
+      fitModel();
       progress = -1; // force a redraw
     };
 
@@ -139,20 +152,6 @@ export function BuildStages() {
     };
   }, []);
 
-  const goTo = useCallback((at: number) => {
-    const root = section.current;
-    if (!root) return;
-    const reduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const top = root.getBoundingClientRect().top + window.scrollY;
-    const scrollable = Math.max(1, root.offsetHeight - window.innerHeight);
-    window.scrollTo({
-      top: top + scrollable * at,
-      behavior: reduced ? "auto" : "smooth",
-    });
-  }, []);
-
   const current = PHASES[phase];
 
   return (
@@ -177,14 +176,11 @@ export function BuildStages() {
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-charcoal-deep/60 via-transparent to-charcoal-deep/90" />
 
         {/* Live HUD */}
-        <div className="pointer-events-none absolute right-4 top-24 z-20 text-right sm:right-10">
-          <div className="inline-flex items-center gap-2.5 rounded-md border border-brand/40 bg-charcoal/90 px-3 py-2 backdrop-blur-md">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-brand" />
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-white sm:text-[11px]">
-              Phase {pad(phase + 1)} — {current.title}
-            </span>
-          </div>
-          <p className="mt-2 font-mono text-xs tracking-widest text-brand">
+        <div
+          ref={hud}
+          className="pointer-events-none absolute right-4 top-24 z-20 text-right sm:right-10"
+        >
+          <p className="font-mono text-xs tracking-widest text-brand">
             PROGRESS <span ref={percent}>00</span>% • SEQ {pad(phase + 1)}/
             {pad(PHASES.length)}
           </p>
@@ -193,7 +189,7 @@ export function BuildStages() {
           </p>
         </div>
 
-        {/* Headline, progress and phase buttons */}
+        {/* Headline, progress bar and the current phase label */}
         <div
           ref={copy}
           className="absolute bottom-10 left-4 right-4 z-20 max-w-2xl sm:bottom-14 sm:left-12 sm:right-auto"
@@ -202,12 +198,12 @@ export function BuildStages() {
             <span className="h-0.5 w-6 bg-brand" />
             Structural sequence • Turnkey delivery
           </p>
-          <h2 className="font-display text-4xl font-bold leading-[1.04] tracking-tight text-white sm:text-6xl">
+          <h2 className="font-display text-4xl [@media(max-height:720px)]:text-3xl font-bold leading-[1.04] tracking-tight text-white sm:text-6xl">
             Engineered to Endure.
             <br />
             <span className="text-brand">Built on Schedule.</span>
           </h2>
-          <p className="mt-4 max-w-lg text-xs leading-relaxed text-slate-300 sm:text-sm">
+          <p className="mt-4 max-w-lg text-xs [@media(max-height:720px)]:hidden leading-relaxed text-slate-300 sm:text-sm">
             From excavation and structural frame to services integration and
             handover, every stage is planned, inspected and signed off before
             the next one starts.
@@ -216,25 +212,13 @@ export function BuildStages() {
             <div ref={bar} className="h-full w-0 bg-brand" />
           </div>
           <div
-            className="mt-4 flex flex-wrap gap-2"
-            role="group"
-            aria-label="Jump to a build stage"
+            role="status"
+            className="mt-4 inline-flex items-center gap-2.5 rounded-md border border-brand/40 bg-charcoal/90 px-3 py-2 backdrop-blur-md"
           >
-            {PHASES.map((p, i) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => goTo(p.at)}
-                aria-pressed={i === phase}
-                className={
-                  i === phase
-                    ? "rounded bg-brand px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-charcoal-deep"
-                    : "rounded border border-white/15 bg-charcoal/90 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-200 transition-colors hover:border-brand"
-                }
-              >
-                {pad(i + 1)} {p.short}
-              </button>
-            ))}
+            <span className="h-2 w-2 animate-pulse rounded-full bg-brand" />
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-white sm:text-[11px]">
+              Phase {pad(phase + 1)} — {current.title}
+            </span>
           </div>
         </div>
 
