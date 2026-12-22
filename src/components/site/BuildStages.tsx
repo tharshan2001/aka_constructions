@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BuildModel } from "@/lib/build-model-scene";
 import { PHASES, drawBuildStage, phaseIndex } from "@/lib/build-stage-renderer";
 
@@ -152,20 +152,6 @@ export function BuildStages() {
     };
   }, []);
 
-  const goTo = useCallback((at: number) => {
-    const root = section.current;
-    if (!root) return;
-    const reduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const top = root.getBoundingClientRect().top + window.scrollY;
-    const scrollable = Math.max(1, root.offsetHeight - window.innerHeight);
-    window.scrollTo({
-      top: top + scrollable * at,
-      behavior: reduced ? "auto" : "smooth",
-    });
-  }, []);
-
   const current = PHASES[phase];
 
   return (
@@ -194,13 +180,7 @@ export function BuildStages() {
           ref={hud}
           className="pointer-events-none absolute right-4 top-24 z-20 text-right sm:right-10"
         >
-          <div className="inline-flex items-center gap-2.5 rounded-md border border-brand/40 bg-charcoal/90 px-3 py-2 backdrop-blur-md">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-brand" />
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-white sm:text-[11px]">
-              Phase {pad(phase + 1)} — {current.title}
-            </span>
-          </div>
-          <p className="mt-2 font-mono text-xs tracking-widest text-brand">
+          <p className="font-mono text-xs tracking-widest text-brand">
             PROGRESS <span ref={percent}>00</span>% • SEQ {pad(phase + 1)}/
             {pad(PHASES.length)}
           </p>
@@ -209,7 +189,7 @@ export function BuildStages() {
           </p>
         </div>
 
-        {/* Headline, progress and phase buttons */}
+        {/* Headline, progress bar and the current phase label */}
         <div
           ref={copy}
           className="absolute bottom-10 left-4 right-4 z-20 max-w-2xl sm:bottom-14 sm:left-12 sm:right-auto"
@@ -232,25 +212,13 @@ export function BuildStages() {
             <div ref={bar} className="h-full w-0 bg-brand" />
           </div>
           <div
-            className="mt-4 flex flex-wrap gap-2"
-            role="group"
-            aria-label="Jump to a build stage"
+            role="status"
+            className="mt-4 inline-flex items-center gap-2.5 rounded-md border border-brand/40 bg-charcoal/90 px-3 py-2 backdrop-blur-md"
           >
-            {PHASES.map((p, i) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => goTo(p.at)}
-                aria-pressed={i === phase}
-                className={
-                  i === phase
-                    ? "rounded bg-brand px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-charcoal-deep"
-                    : "rounded border border-white/15 bg-charcoal/90 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-200 transition-colors hover:border-brand"
-                }
-              >
-                {pad(i + 1)} {p.short}
-              </button>
-            ))}
+            <span className="h-2 w-2 animate-pulse rounded-full bg-brand" />
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-white sm:text-[11px]">
+              Phase {pad(phase + 1)} — {current.title}
+            </span>
           </div>
         </div>
 
