@@ -11,7 +11,9 @@
     "prebuild": "npm run pull:content && npm run validate:content",
     "build:cloudflare": "npm run pull:content && npm run validate:content && STATIC_EXPORT=true next build --webpack",
     "pull:content": "node scripts/pull-content.mjs",
-    "test:scripts": "node --test scripts/test/pull-content.test.mjs scripts/test/restore-content.test.mjs"
+    "test:scripts": "node --test scripts/test/pull-content.test.mjs scripts/test/restore-content.test.mjs",
+    "admin:user": "node scripts/admin-user.mjs user",
+    "admin:secret": "node scripts/admin-user.mjs secret"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.3.5",

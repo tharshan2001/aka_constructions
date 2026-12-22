@@ -18,6 +18,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { clearToken } from "@/lib/admin-session";
 import { withBase } from "@/lib/asset";
 import { nameFromEmail } from "./format";
 import { SECTIONS, SETTINGS_PARTS, hrefFor, type View } from "./nav";
@@ -159,10 +160,8 @@ export function AppSidebar({ view, email, newLeads, pending, pendingCount }: Pro
                     <ExternalLink /> View website
                   </a>
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <a href="/cdn-cgi/access/logout">
-                    <LogOut /> Sign out
-                  </a>
+                <DropdownMenuItem onSelect={() => clearToken("signed-out")}>
+                  <LogOut /> Sign out
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

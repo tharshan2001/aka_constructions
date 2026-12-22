@@ -12,10 +12,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { api, ApiError } from "@/lib/admin-api";
+import { getToken, onSignedOut } from "@/lib/admin-session";
 import { withBase } from "@/lib/asset";
 import { AppSidebar } from "./AppSidebar";
 import { ContentEditor } from "./ContentEditor";
 import { LeadsPanel } from "./LeadsPanel";
+import { LoginForm } from "./LoginForm";
 import { MediaLibrary } from "./MediaLibrary";
 import { PageFrame } from "./PageHeader";
 import { Overview } from "./Overview";
@@ -37,25 +39,37 @@ function useHash() {
 export function AdminApp() {
   const [email, setEmail] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // "checking" while we ask the server whether a saved token still works, "login" to show the sign-in screen.
+  const [phase, setPhase] = useState<"checking" | "login" | "in">("checking");
+  const [notice, setNotice] = useState<string | undefined>();
   const hash = useHash();
   const view = useMemo(() => parseHash(hash), [hash]);
   const data = useDashboard(email !== null);
   const firstView = useRef(true);
 
   useEffect(() => {
-    api
-      .me()
-      .then((me) => setEmail(me.email))
-      .catch((error) =>
-        setProblem(
-          error instanceof ApiError && error.status === 401
-            ? "You are not signed in, or your email is not on the editors list. Ask the site owner to add you."
-            : error instanceof Error
-              ? error.message
-              : "Something went wrong.",
-        ),
-      );
+    // No saved token takes the same path as a rejected one, so the screen is chosen in one place.
+    (getToken() ? api.me() : Promise.reject(new ApiError(401, "unauthorized")))
+      .then((me) => {
+        setEmail(me.email);
+        setPhase("in");
+      })
+      .catch((error) => {
+        if (error instanceof ApiError && error.status === 401) setPhase("login");
+        else setProblem(error instanceof Error ? error.message : "Something went wrong.");
+      });
   }, []);
+
+  // A rejected token (it expired, or the editor was removed) comes back here from any page.
+  useEffect(
+    () =>
+      onSignedOut((reason) => {
+        setEmail(null);
+        setNotice(reason === "signed-out" ? "You are signed out." : "Your session ended. Sign in again to carry on.");
+        setPhase("login");
+      }),
+    [],
+  );
 
   // Each page sets its own tab title. After a page change, focus moves to the page heading (once it exists) so keyboard and screen reader users start at the top.
   useEffect(() => {
@@ -85,6 +99,19 @@ export function AdminApp() {
           <AlertDescription>{problem}</AlertDescription>
         </Alert>
       </main>
+    );
+  }
+
+  if (phase === "login") {
+    return (
+      <LoginForm
+        notice={notice}
+        onSignedIn={(who) => {
+          setNotice(undefined);
+          setEmail(who);
+          setPhase("in");
+        }}
+      />
     );
   }
 

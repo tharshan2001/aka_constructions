@@ -29,8 +29,8 @@ app.use(
   cors({
     origin: (origin, c) => (origin && allowedOrigin(origin, c.env) ? origin : ""),
     allowMethods: ["GET", "POST", "PUT", "PATCH", "OPTIONS"],
-    credentials: true,
-    allowHeaders: ["Content-Type", "Accept"],
+    // The dashboard sends its sign-in token in the Authorization header; no cookies are used.
+    allowHeaders: ["Content-Type", "Accept", "Authorization"],
     maxAge: 600,
   }),
 );

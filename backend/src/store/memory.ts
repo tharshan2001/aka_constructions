@@ -5,6 +5,7 @@ export class MemoryStore implements Store {
   leads: Lead[] = [];
   content = new Map<string, ContentDoc>();
   revisions: ContentDoc[] = [];
+  loginFailures: { key: string; at: Date }[] = [];
 
   async ping() {}
   async ensureIndexes() {}
@@ -46,6 +47,12 @@ export class MemoryStore implements Store {
   }
   async hasRecentLead(phone: string, since: Date) {
     return this.leads.some((l) => l.phone === phone && l.createdAt >= since);
+  }
+  async recordLoginFailure(key: string, at: Date) {
+    this.loginFailures.push({ key, at });
+  }
+  async countLoginFailures(key: string, since: Date) {
+    return this.loginFailures.filter((f) => f.key === key && f.at >= since).length;
   }
   async getContent(name: string) {
     return this.content.get(name) ?? null;

@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/index";
-import { resetAuthCache } from "../src/admin-auth";
+import { makeUserEntry } from "../src/admin-auth";
 import { getMemoryStore, resetMemoryStore } from "../src/store";
 
 const ORIGIN = "https://site.test";
@@ -36,48 +36,93 @@ describe("admin auth", () => {
   });
 });
 
-describe("admin auth with a Cloudflare Access JWT", () => {
-  const TEAM = "team.cloudflareaccess.com";
-  const AUD = "aud-123";
-  const env = { STORE: "memory", ALLOWED_ORIGINS: ORIGIN, ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, ADMIN_EMAILS: "Ed@aka.test" };
-  let privateKey: CryptoKey;
-  let jwk: JsonWebKey;
-  const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+describe("admin sign-in", () => {
+  const SECRET = "a-test-secret-that-is-at-least-32-characters-long";
+  let users: string;
+  let env: Record<string, string>;
+  const login = (email: string, password: string, over: Record<string, string> = {}, headers: Record<string, string> = {}) =>
+    call("/login", { method: "POST", env: { ...env, ...over }, headers, body: JSON.stringify({ email, password }) });
+  const session = async (over: Record<string, string> = {}) => ((await (await login("ed@aka.test", "correct horse battery", over)).json()) as Json).token as string;
+  const me = async (token: string | null, over: Record<string, string> = {}) =>
+    (await call("/me", { env: { ...env, ...over }, headers: token ? { authorization: `Bearer ${token}` } : {} })).status;
 
   beforeAll(async () => {
-    const pair = (await crypto.subtle.generateKey(
-      { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
-      true,
-      ["sign", "verify"],
-    )) as CryptoKeyPair;
-    privateKey = pair.privateKey;
-    jwk = { ...((await crypto.subtle.exportKey("jwk", pair.publicKey)) as JsonWebKey), kid: "k1" } as JsonWebKey;
-  });
-  beforeEach(() => {
-    resetAuthCache();
-    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ keys: [jwk] })));
+    users = `${await makeUserEntry("Ed@aka.test", "correct horse battery")},${await makeUserEntry("amy@aka.test", "another long passphrase")}`;
+    env = { STORE: "memory", ALLOWED_ORIGINS: ORIGIN, IP_SALT: "s", ADMIN_USERS: users, ADMIN_SESSION_SECRET: SECRET };
   });
 
-  async function token(claims: Record<string, unknown> = {}, kid = "k1") {
-    const head = enc({ alg: "RS256", kid });
-    const body = enc({ aud: [AUD], iss: `https://${TEAM}`, email: "ed@aka.test", exp: Math.floor(Date.now() / 1000) + 600, ...claims });
-    const sig = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", privateKey, new TextEncoder().encode(`${head}.${body}`)));
-    return `${head}.${body}.${btoa(String.fromCharCode(...sig)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_")}`;
-  }
-  const me = async (jwt: string | null) =>
-    (await call("/me", { env, headers: jwt ? { "cf-access-jwt-assertion": jwt } : {} })).status;
-
-  it("accepts a valid token for an allowed email (case-insensitive)", async () => expect(await me(await token())).toBe(200));
-  it("rejects no token", async () => expect(await me(null)).toBe(401));
-  it("rejects a wrong audience", async () => expect(await me(await token({ aud: ["other"] }))).toBe(401));
-  it("rejects an expired token", async () => expect(await me(await token({ exp: 1 }))).toBe(401));
-  it("rejects an email that is not on the allowlist", async () => expect(await me(await token({ email: "x@aka.test" }))).toBe(401));
-  it("rejects a wrong issuer", async () => expect(await me(await token({ iss: "https://evil" }))).toBe(401));
+  it("signs in with the right password (email is case-insensitive) and returns a working token", async () => {
+    const res = await login("ED@aka.test", "correct horse battery");
+    const body = (await res.json()) as Json;
+    expect(res.status).toBe(200);
+    expect(body.email).toBe("ed@aka.test");
+    expect(body.expiresAt).toBeGreaterThan(Date.now() / 1000);
+    expect(await me(body.token)).toBe(200);
+  });
+  it("never stores or returns the password", async () => {
+    expect(users).not.toContain("correct horse battery");
+    expect(JSON.stringify(await (await login("ed@aka.test", "correct horse battery")).json())).not.toContain("correct horse battery");
+  });
+  it("rejects a wrong password and an unknown email with the same answer", async () => {
+    const wrong = await login("ed@aka.test", "nope");
+    const unknown = await login("nobody@aka.test", "correct horse battery");
+    expect(wrong.status).toBe(401);
+    expect(unknown.status).toBe(401);
+    expect(await wrong.json()).toEqual(await unknown.json());
+  });
+  it("rejects a missing body and a login from another origin", async () => {
+    expect((await login("", "")).status).toBe(400);
+    expect((await call("/login", { method: "POST", env, headers: { origin: "https://evil.test" }, body: "{}" })).status).toBe(403);
+  });
+  it("rejects no token, a garbage token, and a token signed with another secret", async () => {
+    expect(await me(null)).toBe(401);
+    expect(await me("abc.def")).toBe(401);
+    const token = await session();
+    expect(await me(token, { ADMIN_SESSION_SECRET: "a-different-secret-that-is-also-32-chars-long" })).toBe(401);
+  });
   it("rejects a tampered payload", async () => {
-    const [h, , s] = (await token()).split(".");
-    expect(await me(`${h}.${enc({ aud: [AUD], iss: `https://${TEAM}`, email: "ed@aka.test", exp: 9e9 })}.${s}`)).toBe(401);
+    const [body, signature] = (await session()).split(".");
+    const claims = JSON.parse(atob(body.replace(/-/g, "+").replace(/_/g, "/")));
+    const forged = btoa(JSON.stringify({ ...claims, e: "amy@aka.test" })).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+    expect(await me(`${forged}.${signature}`)).toBe(401);
   });
-  it("rejects an unknown key id", async () => expect(await me(await token({}, "nope"))).toBe(401));
+  it("rejects an expired token", async () => {
+    const token = await session();
+    const realNow = Date.now;
+    Date.now = () => realNow() + 13 * 3600 * 1000;
+    try {
+      expect(await me(token)).toBe(401);
+    } finally {
+      Date.now = realNow;
+    }
+  });
+  it("locks an editor out as soon as they are removed from the list", async () => {
+    const token = await session();
+    expect(await me(token)).toBe(200);
+    expect(await me(token, { ADMIN_USERS: await makeUserEntry("amy@aka.test", "another long passphrase") })).toBe(401);
+  });
+  it("refuses to sign anyone in when the session secret is missing or too short", async () => {
+    expect((await login("ed@aka.test", "correct horse battery", { ADMIN_SESSION_SECRET: "short" })).status).toBe(503);
+    expect(await me(await session(), { ADMIN_SESSION_SECRET: "" })).toBe(401);
+  });
+  it("blocks repeated wrong passwords from one address, even for the right password afterwards", async () => {
+    const ip = { "cf-connecting-ip": "203.0.113.9" };
+    for (let i = 0; i < 8; i++) expect((await login("ed@aka.test", "wrong", {}, ip)).status).toBe(401);
+    const blocked = await login("ed@aka.test", "correct horse battery", {}, ip);
+    expect(blocked.status).toBe(429);
+    expect(((await blocked.json()) as Json).retryAfterSeconds).toBeGreaterThan(0);
+    // Another address is not affected.
+    expect((await login("amy@aka.test", "another long passphrase", {}, { "cf-connecting-ip": "203.0.113.10" })).status).toBe(200);
+  });
+  it("lets the browser send the Authorization header from the dashboard (CORS preflight)", async () => {
+    const res = await call("/content", { method: "OPTIONS", env, headers: { "access-control-request-method": "GET", "access-control-request-headers": "authorization" } });
+    expect(res.headers.get("access-control-allow-headers")?.toLowerCase()).toContain("authorization");
+    expect(res.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+    expect(res.headers.get("access-control-allow-credentials")).toBeNull();
+  });
+  it("still requires a session for every other route", async () => {
+    expect((await call("/content", { env })).status).toBe(401);
+  });
 });
 
 describe("admin content", () => {

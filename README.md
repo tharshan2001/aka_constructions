@@ -9,6 +9,7 @@ Live static demo: [https://tharshan2001.github.io/aka_constructions/](https://th
 ## Features
 
 - Responsive landing page with hero, stats, services, projects, about, process, testimonials, optional Google reviews ([docs/google-reviews.md](docs/google-reviews.md)), CTA, and footer sections.
+- Editor dashboard at `/manage` with its own email-and-password login ([docs/admin-login.md](docs/admin-login.md)).
 - Muted, autoplaying, looping hero background video with a CSS fallback if the remote video fails.
 - Scroll-driven construction timelapse: eleven stages (empty land to completion) in three views (front, three-quarter, aerial), with a Play button and stage dots. Frames are pre-rendered, computer-generated visualisations, not site footage.
 - Reduced-motion CSS and visible keyboard focus styles.

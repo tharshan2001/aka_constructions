@@ -1,4 +1,6 @@
-// Browser client for the Worker's /api/admin routes. The Cloudflare Access cookie is sent automatically.
+// Browser client for the Worker's /api/admin routes. Every call carries the sign-in token as a Bearer header.
+import { clearToken, getToken, saveToken } from "./admin-session";
+
 const BASE = (process.env.NEXT_PUBLIC_API_URL ?? (process.env.NODE_ENV === "development" ? "http://127.0.0.1:8787" : "")).replace(/\/$/, "");
 
 export type FieldError = { path: string; message: string };
@@ -37,15 +39,22 @@ export class ApiError extends Error {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
+    const token = getToken();
     response = await fetch(`${BASE}/api/admin${path}`, {
       ...init,
-      credentials: "include",
-      headers: { Accept: "application/json", ...(init.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}), ...init.headers },
+      headers: {
+        Accept: "application/json",
+        ...(init.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...init.headers,
+      },
     });
   } catch {
     throw new ApiError(0, "network", [], "Could not reach the server. Check your connection and try again.");
   }
   const body = await response.json().catch(() => ({}));
+  // A rejected token (expired, or the editor was removed) sends the editor back to the sign-in screen. The login call itself is exempt.
+  if (response.status === 401 && path !== "/login") clearToken();
   if (!response.ok) throw new ApiError(response.status, body.error ?? "error", body.errors ?? [], body.message, body.retryAfterSeconds);
   return body as T;
 }
@@ -53,6 +62,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 const send = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
 
 export const api = {
+  login: async (email: string, password: string) => {
+    const result = await request<{ email: string; token: string; expiresAt: number }>("/login", send("POST", { email, password }));
+    saveToken(result.token, result.expiresAt);
+    return result.email;
+  },
   me: () => request<{ email: string }>("/me"),
   listContent: () => request<{ items: ContentList }>("/content").then((r) => r.items),
   getContent: (name: string) => request<ContentDoc>(`/content/${name}`),
@@ -77,7 +91,7 @@ export const api = {
   runBackup: () => request<{ last: BackupStatus }>("/backup", { method: "POST" }).then((r) => r.last),
   /** Downloads the quote requests as a spreadsheet file. */
   exportLeads: async () => {
-    const response = await fetch(`${BASE}/api/admin/export/leads`, { credentials: "include" }).catch(() => null);
+    const response = await fetch(`${BASE}/api/admin/export/leads`, { headers: { Authorization: `Bearer ${getToken() ?? ""}` } }).catch(() => null);
     if (!response?.ok) throw new ApiError(response?.status ?? 0, "export_failed", [], "Could not export the requests. Try again.");
     const url = URL.createObjectURL(await response.blob());
     const link = document.createElement("a");

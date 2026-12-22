@@ -44,6 +44,9 @@ export interface Store {
   updateLeadNote(id: string, note: string): Promise<boolean>;
   countRecentLeads(ipHash: string, since: Date): Promise<number>;
   hasRecentLead(phone: string, since: Date): Promise<boolean>;
+  /** Sign-in rate limiting. `key` is a salted hash (of an IP or an email), never the raw value. Old rows expire by themselves. */
+  recordLoginFailure(key: string, at: Date): Promise<void>;
+  countLoginFailures(key: string, since: Date): Promise<number>;
   getContent(name: string): Promise<ContentDoc | null>;
   /** Optimistic lock: fails with ConflictError if expectedUpdatedAt no longer matches. Keeps a revision. */
   putContent(name: string, data: unknown, by: string, expectedUpdatedAt: Date | null): Promise<ContentDoc>;
