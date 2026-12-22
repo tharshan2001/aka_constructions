@@ -9,7 +9,6 @@ export type Testimonial = {
 };
 
 // Content lives in /content/testimonials.json and is validated by scripts/validate-content.mjs.
-export const testimonials: Testimonial[] = (raw.items as Testimonial[]).map((item) => ({
-  ...item,
-  avatar: withBase(item.avatar),
-}));
+export const buildTestimonials = (source: { items: unknown[] }): Testimonial[] =>
+  (source.items as Testimonial[]).map((item) => ({ ...item, avatar: withBase(item.avatar) }));
+export const testimonials: Testimonial[] = buildTestimonials(raw);

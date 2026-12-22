@@ -2,10 +2,11 @@
 
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icons";
-import { settings } from "@/lib/data/settings";
 import { useSite } from "@/components/site/SiteProvider";
+import { useContent } from "@/components/site/ContentProvider";
 
 export function Hero() {
+  const { settings } = useContent();
   const videoRef = useRef<HTMLVideoElement>(null);
   const { openQuote } = useSite();
 

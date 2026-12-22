@@ -8,4 +8,5 @@ export type Stat = {
 };
 
 // Content lives in /content/stats.json and is validated by scripts/validate-content.mjs.
-export const stats: Stat[] = raw.items as Stat[];
+export const buildStats = (source: { items: unknown[] }): Stat[] => source.items as Stat[];
+export const stats: Stat[] = buildStats(raw);

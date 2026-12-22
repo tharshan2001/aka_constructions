@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ExternalLink, Rocket } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -21,8 +21,6 @@ import { LoginForm } from "./LoginForm";
 import { MediaLibrary } from "./MediaLibrary";
 import { PageFrame } from "./PageHeader";
 import { Overview } from "./Overview";
-import { PublishDialog } from "./PublishDialog";
-import { PublishPanel } from "./PublishPanel";
 import { isDirty, setDirty } from "./dirty";
 import { SECTIONS, SETTINGS_PARTS, hrefFor, parseHash, type View } from "./nav";
 import { useDashboard } from "./useDashboard";
@@ -122,7 +120,7 @@ export function AdminApp() {
   return (
     <TooltipProvider delayDuration={200}>
       <SidebarProvider className="h-svh min-h-0 overflow-hidden">
-        <AppSidebar view={view} email={email ?? ""} newLeads={newLeads} pending={new Set(data.pending)} pendingCount={data.pending.length} />
+        <AppSidebar view={view} email={email ?? ""} newLeads={newLeads} />
         <SidebarInset className="h-svh min-h-0 min-w-0 overflow-hidden bg-secondary/40">
           <header className="z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80">
             <SidebarTrigger className="-ml-1 size-11 md:size-7" />
@@ -134,18 +132,6 @@ export function AdminApp() {
                   <ExternalLink /> View website
                 </a>
               </Button>
-              {signedIn && (
-                <PublishDialog data={data}>
-                  <Button size="sm" className="min-h-10 sm:min-h-8">
-                    <Rocket /> Publish
-                    {data.pending.length > 0 && (
-                      <span className="ml-1 rounded-full bg-primary-foreground/25 px-1.5 text-xs" aria-label={`${data.pending.length} sections waiting`}>
-                        {data.pending.length}
-                      </span>
-                    )}
-                  </Button>
-                </PublishDialog>
-              )}
             </div>
           </header>
           {/* Ebee admin shell: one screen tall, header fixed, and each page owns its own scrolling body and pinned footer. */}
@@ -165,7 +151,6 @@ export function AdminApp() {
                       <MediaLibrary />
                     </PageFrame>
                   )}
-                  {view.kind === "publish" && <PublishPanel data={data} />}
                   {view.kind === "content" && <ContentEditor key={`${view.name}/${view.part ?? ""}`} name={view.name} part={view.part} data={data} />}
                 </>
               )}
@@ -231,7 +216,6 @@ function titleFor(view: View) {
   if (view.kind === "overview") return "Overview";
   if (view.kind === "leads") return "Quote requests";
   if (view.kind === "media") return "Images";
-  if (view.kind === "publish") return "Publish";
   if (view.part) return SETTINGS_PARTS.find((p) => p.id === view.part)?.title ?? "Settings";
   return SECTIONS.find((s) => s.name === view.name)?.title ?? "Content";
 }

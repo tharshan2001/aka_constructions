@@ -11,7 +11,7 @@ What we measure, and how to set it up. Nothing here uses cookies, so no cookie b
 ## 1. Cloudflare Web Analytics (5 minutes)
 
 1. dash.cloudflare.com -> Workers & Pages -> the `aka-construction` project -> **Metrics** -> **Enable** under Web Analytics.
-2. Deploy the site once (any push to `main`, or Publish in the dashboard). Cloudflare adds its small script on the next deploy.
+2. Deploy the site once (any push to `main`). Cloudflare adds its small script on the next deploy.
 3. Open the same Metrics tab a few minutes after visiting the site yourself. Your visit should appear.
 
 The security rules in `public/_headers` already allow Cloudflare's script (`static.cloudflareinsights.com`) and its

@@ -2,9 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icons";
-import { stats } from "@/lib/data/stats";
+import { useContent } from "@/components/site/ContentProvider";
 
 export function StatsStrip() {
+  const { stats } = useContent();
   const sectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {

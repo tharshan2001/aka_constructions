@@ -1,0 +1,63 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { app } from "../src/index";
+import { resetPublicContentCache } from "../src/public-content";
+import { getMemoryStore, resetMemoryStore } from "../src/store";
+
+const ORIGIN = "https://site.test";
+const ENV = { STORE: "memory", ALLOWED_ORIGINS: ORIGIN, IP_SALT: "s" };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Json = any;
+const get = (origin: string | null = ORIGIN) => app.request("/api/content", { headers: origin ? { origin } : {} }, ENV);
+
+beforeEach(() => {
+  resetMemoryStore();
+  resetPublicContentCache();
+});
+
+describe("public content", () => {
+  it("returns nothing when no editor has saved anything, so the site keeps what it was built with", async () => {
+    const body = (await (await get()).json()) as Json;
+    expect(body).toEqual({ ok: true, updatedAt: null, content: {} });
+  });
+  it("returns saved sections only, with no sign-in", async () => {
+    await getMemoryStore().putContent("stats", { items: [{ target: 7, label: "Homes", icon: "building" }] }, "ed@aka.test", null);
+    const res = await get();
+    const body = (await res.json()) as Json;
+    expect(res.status).toBe(200);
+    expect(Object.keys(body.content)).toEqual(["stats"]);
+    expect(body.content.stats.items[0].target).toBe(7);
+    expect(body.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+  it("leaves out a saved section that no longer passes the content rules", async () => {
+    await getMemoryStore().putContent("stats", { items: [{ target: -5, label: "", icon: "nope" }] }, "ed@aka.test", null);
+    await getMemoryStore().putContent("services", { items: [{ title: "Roofing", description: "Roofs", icon: "home" }] }, "ed@aka.test", null);
+    expect(Object.keys(((await (await get()).json()) as Json).content)).toEqual(["services"]);
+  });
+  it("fills in fields that were added after the content was saved", async () => {
+    const { default: settings } = await import("../../content/settings.json");
+    const { googleReviews: _removed, ...old } = settings as Record<string, unknown>;
+    await getMemoryStore().putContent("settings", old, "ed@aka.test", null);
+    const body = (await (await get()).json()) as Json;
+    expect(body.content.settings.googleReviews).toEqual({ profileUrl: "", rating: 0, count: 0, items: [] });
+  });
+  it("never includes internal records such as the publish marker", async () => {
+    await getMemoryStore().putContent("_publish", { at: new Date().toISOString(), by: "ed@aka.test" }, "ed@aka.test", null);
+    expect(((await (await get()).json()) as Json).content).toEqual({});
+  });
+  it("does not expose editor emails or leads", async () => {
+    await getMemoryStore().putContent("stats", { items: [{ target: 3, label: "Homes", icon: "building" }] }, "secret-editor@aka.test", null);
+    expect(JSON.stringify(await (await get()).json())).not.toContain("secret-editor");
+  });
+  it("is cached for a few seconds and tells browsers to cache briefly", async () => {
+    const first = await get();
+    expect(first.headers.get("cache-control")).toContain("max-age=10");
+    await getMemoryStore().putContent("stats", { items: [{ target: 3, label: "Homes", icon: "building" }] }, "ed@aka.test", null);
+    expect(((await (await get()).json()) as Json).content).toEqual({}); // still the cached answer
+    resetPublicContentCache();
+    expect(Object.keys(((await (await get()).json()) as Json).content)).toEqual(["stats"]);
+  });
+  it("lets the website's own address read it from the browser, and no one else", async () => {
+    expect((await get(ORIGIN)).headers.get("access-control-allow-origin")).toBe(ORIGIN);
+    expect((await get("https://evil.test")).headers.get("access-control-allow-origin")).toBeNull();
+  });
+});

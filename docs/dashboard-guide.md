@@ -27,7 +27,6 @@ Pick a page in the sidebar. **Company & pages** is split into small pages: Compa
 - Long lists (more than 10 projects, say) are shown 10 at a time with page buttons below. Quote requests (20 a page), photos (24) and History (8) are paged too.
 - If you try to leave a page with unsaved edits, you are asked first.
 - If a field is wrong, a message says which one and what to do. Fix it and save again.
-- "Unpublished" next to a section means you saved changes the public site does not have yet.
 - If you see "Someone else saved this section first", press **Reload latest** and redo your change. Nothing was
   overwritten.
 
@@ -35,17 +34,15 @@ Pick a page in the sidebar. **Company & pages** is split into small pages: Compa
 - Drag photos in or choose them. JPG, PNG and WebP only. They are shrunk automatically for the website.
 - On a picture field use **Change photo** or **Remove**. "Use an image address instead" is for a picture that
   lives on another website.
-- New photos go live with the next Publish, like text changes. If you see "Photo uploads are switched off", ask
-  the site owner to turn them on.
+- Uploaded photos appear on the website after the next site deployment (text changes do not wait for that). If you
+  see "Photo uploads are switched off", ask the site owner to turn them on.
 
-### 4. Put changes on the website (Publish)
-- The **Publish** button is at the top right of every page, with a number showing how many sections are waiting.
-- It shows what will go live. Press **Publish now**. The site updates in about 2 to 4 minutes; refresh the
-  website to see it. You can publish again after 5 minutes.
-- The Publish page shows whether the site is still updating and when it last published. It cannot see the
-  build itself, so if the website has not changed after 10 minutes, tell the site owner.
-- Before the build the text is checked once more, so a bad edit cannot break the live site: the old version
-  stays up and the owner is told.
+### 4. Your changes go live by themselves
+- There is no Publish step. When you press **Save**, the change is on the website within a few seconds. Refresh
+  the website to see it (a visitor who loaded the page a moment ago sees it on their next visit or refresh).
+- The text is checked when you save, so a bad edit is refused with a message and never reaches the site.
+- Search-result titles and the preview shown when someone shares a link are fixed when the site is deployed, so
+  they change on the next deployment, not at once.
 
 ## Backups
 Every night the content is copied into the project history, and **Back up now** on the Overview page runs one
@@ -57,6 +54,5 @@ Overview page means a backup failed or is more than 2 days old: tell the site ow
 |---|---|
 | Cannot sign in | Check you used the right email; ask the owner to add you. |
 | Save fails with a red message | Read the message; it names the field. If it says the server could not be reached, check your connection and press **Try again** in the notice. |
-| Publish does not start | Read the notice in the dialog. "Not switched on" means the owner must finish setup. "Wait a moment" means a publish just started. |
-| Website did not change | Wait 5 minutes, refresh with Ctrl/Cmd + Shift + R, then tell the owner. |
+| Website did not change | Wait half a minute, refresh with Ctrl/Cmd + Shift + R, then tell the owner. |
 | Deleted or changed something by mistake | Content: **History** -> Restore. Quote request status: **Undo** right after, or set it again. |

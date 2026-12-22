@@ -10,14 +10,14 @@ no API key, no billing and nothing to keep running.
 - When the site is built, the section is drawn into the page like any other. It appears below
   **Testimonials**, before the footer.
 - **While the list of reviews is empty, the section is hidden.** A fresh site shows nothing until you add the first review.
-- Reviews do not update by themselves. When a new review arrives on Google, add it here and publish.
+- Reviews do not update by themselves. When a new review arrives on Google, add it here.
 
 ## Adding or changing reviews
 
 ### In the dashboard (`/manage`)
 1. Open **Website content → Google reviews**.
 2. Fill in the fields below, then press **Save** (or Ctrl/Cmd + S).
-3. Open **Publish** and publish. The site rebuilds and goes live in a minute or two.
+3. It is live on the website within a few seconds. No publish step.
 
 ### In the older editor (`/admin`)
 1. Open **Page Text & Settings → Settings → Google reviews**.
@@ -49,7 +49,7 @@ Each review has:
 ## If something looks wrong
 | Problem | Fix |
 |---|---|
-| The section does not appear | The list is empty, or you saved but did not publish yet. |
+| The section does not appear | The list is empty, or you saved only a few seconds ago (refresh the website). |
 | Save is refused | The message names the field. Common causes: a link that does not start with `https://`, stars outside 1 to 5, or a review with an empty name or text. |
 | The link goes nowhere | Open your listing on Google Maps, copy the address from the browser, and paste it into **Google profile link**. |
 

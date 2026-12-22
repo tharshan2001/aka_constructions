@@ -1,7 +1,10 @@
+"use client";
+
 import { Icon } from "@/components/icons";
-import { processSteps } from "@/lib/data/process";
+import { useContent } from "@/components/site/ContentProvider";
 
 export function Process() {
+  const { processSteps } = useContent();
   return (
     <section id="process" className="border-y border-charcoal-border bg-charcoal py-16 lg:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

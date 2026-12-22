@@ -34,7 +34,7 @@ string into chat or commit it.
    ```
    Anything it overwrites is first saved as a revision, so you can undo the restore from the dashboard's
    History. Invalid data in a backup is refused, never half-restored.
-4. In the dashboard press **Publish** to rebuild the website from the restored content.
+4. The website shows the restored content within seconds; refresh it to check.
 
 ## If the Atlas cluster is gone or paused
 Create a new free cluster, create the two users (see `backend/README.md`), run

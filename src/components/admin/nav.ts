@@ -27,7 +27,6 @@ export type View =
   | { kind: "overview" }
   | { kind: "leads" }
   | { kind: "media" }
-  | { kind: "publish" }
   | { kind: "content"; name: Section; part?: SettingsPart };
 
 /** The address bar hash is the route, so the dashboard works as one static page and back/forward just work. */
@@ -35,7 +34,6 @@ export function parseHash(hash: string): View {
   const [kind, name, part] = hash.replace(/^#\/?/, "").split("/");
   if (kind === "leads") return { kind: "leads" };
   if (kind === "media") return { kind: "media" };
-  if (kind === "publish") return { kind: "publish" };
   if (kind === "content") {
     if (name === "settings") return { kind: "content", name: "settings", part: SETTINGS_PARTS.find((p) => p.id === part)?.id ?? SETTINGS_PARTS[0].id };
     const section = SECTIONS.find((s) => s.name === name);
@@ -45,9 +43,6 @@ export function parseHash(hash: string): View {
 }
 
 export const hrefFor = (view: View) => (view.kind === "content" ? `#/content/${view.name}${view.part ? `/${view.part}` : ""}` : view.kind === "overview" ? "#/" : `#/${view.kind}`);
-
-/** Name for a saved document in plain words, e.g. in "Unpublished changes: Projects, Company & pages". */
-export const docTitle = (name: string) => (name === "settings" ? "Company & pages" : SECTIONS.find((s) => s.name === name)?.title ?? name);
 
 /** Every page an editor can open to change the website, in sidebar order. */
 export const EDIT_LINKS = [

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsUpDown, ExternalLink, ImageIcon, Inbox, LayoutDashboard, LogOut, Rocket } from "lucide-react";
+import { ChevronsUpDown, ExternalLink, ImageIcon, Inbox, LayoutDashboard, LogOut } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
@@ -23,9 +23,9 @@ import { withBase } from "@/lib/asset";
 import { nameFromEmail } from "./format";
 import { SECTIONS, SETTINGS_PARTS, hrefFor, type View } from "./nav";
 
-type Props = { view: View; email: string; newLeads: number; pending: Set<string>; pendingCount: number };
+type Props = { view: View; email: string; newLeads: number };
 
-export function AppSidebar({ view, email, newLeads, pending, pendingCount }: Props) {
+export function AppSidebar({ view, email, newLeads }: Props) {
   const { isMobile, setOpenMobile } = useSidebar();
   const initials = email.slice(0, 2).toUpperCase() || "…";
   const displayName = email ? nameFromEmail(email) : "Signing in";
@@ -79,14 +79,6 @@ export function AppSidebar({ view, email, newLeads, pending, pendingCount }: Pro
                   </a>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={view.kind === "publish"} tooltip="Publish">
-                  <a href={hrefFor({ kind: "publish" })} onClick={choose} aria-current={view.kind === "publish" ? "page" : undefined}>
-                    <Rocket /> <span>Publish</span>
-                  </a>
-                </SidebarMenuButton>
-                {pendingCount > 0 && <SidebarMenuBadge className="bg-sidebar-primary text-sidebar-primary-foreground">{pendingCount}</SidebarMenuBadge>}
-              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -102,7 +94,6 @@ export function AppSidebar({ view, email, newLeads, pending, pendingCount }: Pro
                       <Icon /> <span>{title}</span>
                     </a>
                   </SidebarMenuButton>
-                  {pending.has(name) && <SidebarMenuBadge className="text-xs font-medium text-sidebar-primary">Unpublished</SidebarMenuBadge>}
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
@@ -110,9 +101,7 @@ export function AppSidebar({ view, email, newLeads, pending, pendingCount }: Pro
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel>
-            Company & pages{pending.has("settings") && <span className="ml-2 text-xs font-medium text-sidebar-primary">Unpublished</span>}
-          </SidebarGroupLabel>
+          <SidebarGroupLabel>Company & pages</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {SETTINGS_PARTS.map(({ id, title, icon: Icon }) => {

@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/icons";
-import { testimonials } from "@/lib/data/testimonials";
+import { useContent } from "@/components/site/ContentProvider";
 
 export function Testimonials() {
+  const { testimonials } = useContent();
   const [start, setStart] = useState(0);
   const visible = Array.from({ length: 3 }, (_, index) => testimonials[(start + index) % testimonials.length]);
 

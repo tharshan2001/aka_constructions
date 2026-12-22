@@ -3,6 +3,12 @@
 Implements docs/backend-plan.md: data layer, quote API, admin API (`src/admin.ts`), image upload (`src/media.ts`),
 nightly backup (`src/backup.ts`). The admin UI is the site's /manage page; the build bridge is `scripts/pull-content.mjs`.
 
+## Public content (`GET /api/content`, no sign-in)
+The website's live content: every section an editor has saved (and that still passes the content rules), as
+`{ ok, updatedAt, content: { settings, services, ... } }`. Sections nobody has saved are left out, so the site keeps
+the copy it was built with. Answers are cached for about 10 seconds. Only the site's own origins may read it from a
+browser. Everything in it is already public on the website.
+
 ## Admin API (`/api/admin/*`, editors only)
 Every request except `POST /api/admin/login` needs `Authorization: Bearer <session token>` from a sign-in as an
 editor listed in `ADMIN_USERS` (setup: `docs/admin-login.md`); changes (PUT, POST, PATCH) also need an allowed
@@ -18,7 +24,7 @@ editor listed in `ADMIN_USERS` (setup: `docs/admin-login.md`); changes (PUT, POS
 | `GET /leads?page&pageSize&status`, `PATCH /leads/:id` | Quote requests, paged on the server (default 20, max 100; new first, then newest; `status` = new, contacted, closed or all). The reply has `total`, `page`, `pageSize` and `counts` per status. No IP hash. `PATCH` updates `status` and/or `note` (max 500 characters) |
 | `GET /export/leads` | Quote requests as a CSV (spreadsheet formulas neutralised) |
 | `GET /media?page&pageSize`, `POST /media` | List uploaded images (paged, default 24, max 100; GitHub returns the whole folder, up to 1,000 files, and the Worker slices it); upload one (JPG/PNG/WebP, 1.5 MB, committed to `public/uploads/`) |
-| `GET /publish`, `POST /publish` | Last publish; start a build (one per 5 minutes) |
+| `GET /publish`, `POST /publish` | Optional: last build request; start a site build through GitHub or `DEPLOY_HOOK_URL` (one per 5 minutes). The dashboard no longer uses it: content is served live from `GET /api/content` |
 | `GET /backup`, `POST /backup` | Last backup result; run a backup now |
 
 Public: `GET /api/health`, `POST /api/quote`. The nightly cron (03:00 UTC) pings the database and runs the backup.

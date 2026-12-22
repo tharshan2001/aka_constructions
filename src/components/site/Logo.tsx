@@ -1,5 +1,7 @@
+"use client";
+
 import { withBase } from "@/lib/asset";
-import { settings } from "@/lib/data/settings";
+import { useContent } from "@/components/site/ContentProvider";
 
 type LogoProps = {
   compact?: boolean;
@@ -8,6 +10,7 @@ type LogoProps = {
 };
 
 export function Logo({ compact = false, showTagline = false }: LogoProps) {
+  const { settings } = useContent();
   // "AKA Construction Works" -> "AKA" + "Construction Works". Edit the name in the CMS settings.
   const [first, ...rest] = settings.company.name.split(" ");
   const second = rest.join(" ");

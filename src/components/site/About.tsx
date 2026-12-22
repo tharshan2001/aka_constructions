@@ -1,6 +1,8 @@
+"use client";
+
 import { Icon } from "@/components/icons";
 import type { IconName } from "@/components/icons";
-import { settings } from "@/lib/data/settings";
+import { useContent } from "@/components/site/ContentProvider";
 
 const pillars: { lines: string[]; icon: IconName }[] = [
   { lines: ["Quality", "Construction"], icon: "check" },
@@ -10,6 +12,7 @@ const pillars: { lines: string[]; icon: IconName }[] = [
 ];
 
 export function About() {
+  const { settings } = useContent();
   return (
     <section id="about" className="bg-white py-16 lg:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

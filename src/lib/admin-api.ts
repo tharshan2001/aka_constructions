@@ -80,7 +80,6 @@ export const api = {
   leadSources: (days = 30) => request<{ days: number; items: ChannelCount[] }>(`/leads/sources?days=${days}`),
   setLeadStatus: (id: string, status: Lead["status"]) => request<{ ok: true }>(`/leads/${id}`, send("PATCH", { status })),
   setLeadNote: (id: string, note: string) => request<{ ok: true }>(`/leads/${id}`, send("PATCH", { note })),
-  lastPublish: () => request<{ last: { at: string; by: string } | null }>("/publish").then((r) => r.last),
   media: (page = 1, pageSize = 24) => request<Page<MediaItem>>(`/media?page=${page}&pageSize=${pageSize}`),
   uploadMedia: (blob: Blob, name: string) => {
     const form = new FormData();
@@ -100,5 +99,4 @@ export const api = {
     link.click();
     URL.revokeObjectURL(url);
   },
-  publish: () => request<{ startedAt: string }>("/publish", { method: "POST" }),
 };

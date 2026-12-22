@@ -54,11 +54,13 @@ Editors save content in MongoDB; every site build copies it into `content/*.json
    dashboard and the API can stay on `pages.dev` and `workers.dev`.
 3. **Worker secrets** (kept across deploys; run from `backend/`): the two above, plus the ones in the table
    below.
-4. **Publish button.** Create a fine-grained GitHub token for this one repository with only
-   "Actions: Read and write". Then `npx wrangler secret put GITHUB_REPO` (`owner/repo`) and
-   `npx wrangler secret put GITHUB_DISPATCH_TOKEN`. Publish then starts the "Deploy site" workflow
-   (once per 5 minutes). Direct-upload Pages projects have no deploy hook, which is why GitHub is used.
-   Any URL that starts a build also works via `DEPLOY_HOOK_URL`.
+4. **Live content (nothing to set up).** The public pages are built with a copy of the content, then load what
+   editors saved from `GET /api/content` on the Worker (cached for about 10 seconds), so a dashboard save is on
+   the site within seconds with no rebuild and no GitHub token. The page finds the Worker through
+   `forms.endpoint` in `content/settings.json`. If the Worker or database is unreachable, visitors simply see the
+   built copy. Things drawn at build time only change on the next site deployment: page titles and share
+   previews, the sitemap, and each project's own page (`/projects/...`). The old Publish button and its GitHub
+   token (`GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN`) are no longer used by the dashboard.
 
 5. **Image uploads.** Create a second fine-grained GitHub token for this one repository with only
    "Contents: Read and write", then `npx wrangler secret put GITHUB_MEDIA_TOKEN` (`GITHUB_REPO` is shared
@@ -86,9 +88,8 @@ Worker)**. Then set `forms.endpoint` in `content/settings.json` to
 | `CONTENT_MONGODB_URI` | GitHub secret | Build-time read-only database user (`site_build`) |
 | `CONTENT_REQUIRE_DB` | set by `deploy-site.yml` | Makes production builds fail rather than fall back to committed content |
 | `ADMIN_USERS`, `ADMIN_SESSION_SECRET` | Worker secrets | Dashboard sign-in (`docs/admin-login.md`) |
-| `GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN` | Worker secrets | Publish button (token: Actions read/write) |
+| `GITHUB_REPO` | Worker secret | Repository for image uploads and nightly backups |
 | `GITHUB_MEDIA_TOKEN` | Worker secret | Image uploads and nightly backups (token: Contents read/write) |
-| `DEPLOY_HOOK_URL` | Worker secret (optional) | Publish through a hook instead of GitHub |
 | `GITHUB_WORKFLOW`, `GITHUB_REF` | Worker vars (optional) | Workflow file (default `deploy-site.yml`) and branch (default `main`) |
 | `TURNSTILE_SECRET` | Worker secret (optional) | CAPTCHA check on the quote form |
 | `ALLOWED_ORIGINS` | `backend/wrangler.jsonc` | Browser origins allowed to call the API and make changes |
@@ -118,7 +119,7 @@ Where to read next: `docs/admin-login.md` (sign-in), `docs/dashboard-guide.md` (
 
 ## Limits to know (free tiers)
 - Cloudflare Pages: 500 builds a month and 1 concurrent build on the free plan. I could not confirm whether
-  deploys uploaded from GitHub Actions count against that, so keep deploys to merges and Publish clicks.
+  deploys uploaded from GitHub Actions count against that, so keep deploys to merges.
 - Workers free: 100,000 requests a day, 10 ms CPU per request. The bundle is about 363 KiB
   compressed against a 3 MiB limit.
 - Re-verify these numbers on Cloudflare's pricing pages before relying on them.

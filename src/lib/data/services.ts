@@ -7,6 +7,5 @@ export type Service = {
 };
 
 // Content lives in /content/services.json and is validated by scripts/validate-content.mjs.
-export const services: Service[] = raw.items as Service[];
-
-export const serviceOptions = services.map((service) => service.title);
+export const buildServices = (source: { items: unknown[] }): Service[] => source.items as Service[];
+export const services: Service[] = buildServices(raw);

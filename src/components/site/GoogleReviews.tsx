@@ -1,10 +1,8 @@
-import { settings } from "@/lib/data/settings";
+"use client";
+
+import { useContent } from "@/components/site/ContentProvider";
 
 type Review = { author: string; rating: number; text: string; when?: string };
-
-// The JSON file's empty list has no useful inferred type, so state the shape here (the build validator enforces it).
-const { rating, count, profileUrl } = settings.googleReviews;
-const items = settings.googleReviews.items as Review[];
 
 function Stars({ value }: { value: number }) {
   return (
@@ -20,6 +18,10 @@ function Stars({ value }: { value: number }) {
 
 /** Reviews copied from the Google Business Profile, edited in the CMS (Settings > Google reviews). Hidden when empty. */
 export function GoogleReviews() {
+  const { settings } = useContent();
+  // The JSON file's empty list has no useful inferred type, so state the shape here (the validator enforces it).
+  const { rating, count, profileUrl } = settings.googleReviews;
+  const items = settings.googleReviews.items as Review[];
   if (items.length === 0) return null;
 
   return (

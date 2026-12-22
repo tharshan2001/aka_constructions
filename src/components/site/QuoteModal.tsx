@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Icon } from "@/components/icons";
-import { serviceOptions } from "@/lib/data/services";
-import { settings } from "@/lib/data/settings";
+import { useContent } from "@/components/site/ContentProvider";
 import { readAttribution } from "@/lib/attribution";
 
 type Props = { prefill: string; onClose: () => void };
@@ -36,6 +35,8 @@ function loadDraft(): Partial<Fields> {
 }
 
 export function QuoteModal({ prefill, onClose }: Props) {
+  const { settings, services } = useContent();
+  const serviceOptions = services.map((service) => service.title);
   const isService = serviceOptions.includes(prefill);
   // A prefill that is not one of the services (e.g. "Project Portfolio Inquiry") is sent as context.
   const interest = prefill && !isService ? prefill : "";

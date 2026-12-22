@@ -7,4 +7,5 @@ export type ProcessStep = {
 };
 
 // Content lives in /content/process.json and is validated by scripts/validate-content.mjs.
-export const processSteps: ProcessStep[] = raw.items as ProcessStep[];
+export const buildProcessSteps = (source: { items: unknown[] }): ProcessStep[] => source.items as ProcessStep[];
+export const processSteps: ProcessStep[] = buildProcessSteps(raw);

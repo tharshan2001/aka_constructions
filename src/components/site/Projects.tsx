@@ -2,9 +2,10 @@
 
 import { Icon } from "@/components/icons";
 import { useSite } from "@/components/site/SiteProvider";
-import { projects } from "@/lib/data/projects";
+import { useContent } from "@/components/site/ContentProvider";
 
 export function Projects() {
+  const { projects } = useContent();
   const { openQuote, openProject } = useSite();
 
   return (

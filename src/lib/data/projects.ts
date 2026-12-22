@@ -25,16 +25,21 @@ const slugify = (text: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-// Content lives in /content/projects.json and is validated by scripts/validate-content.mjs.
-const seen = new Set<string>();
-export const projects: Project[] = (raw.items as RawProject[]).map((project) => {
-  let slug = slugify(project.title) || `project-${project.id}`;
-  if (seen.has(slug)) slug = `${slug}-${project.id}`;
-  seen.add(slug);
-  return {
-    ...project,
-    slug,
-    image: withBase(project.image),
-    gallery: (project.gallery ?? []).map(withBase),
-  };
-});
+/** Turns the saved content (items) into what the pages use. Also used on live content from the database. */
+export function buildProjects(source: { items: unknown[] }): Project[] {
+  const seen = new Set<string>();
+  return (source.items as RawProject[]).map((project) => {
+    let slug = slugify(project.title) || `project-${project.id}`;
+    if (seen.has(slug)) slug = `${slug}-${project.id}`;
+    seen.add(slug);
+    return {
+      ...project,
+      slug,
+      image: withBase(project.image),
+      gallery: (project.gallery ?? []).map(withBase),
+    };
+  });
+}
+
+// Content lives in /content/projects.json and is validated by scripts/validate-content.mjs. This is the copy built into the page.
+export const projects: Project[] = buildProjects(raw);
