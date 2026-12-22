@@ -74,6 +74,13 @@ applies it):
 
 Only add it **after** step 1 is Active. Before that, the deploy fails because the zone is not in your account.
 
+Two things go wrong here if you skip them:
+- The deploy token in GitHub (`CLOUDFLARE_API_TOKEN`) must be allowed to edit Worker routes on the `akabuilders.lk`
+  zone: in Cloudflare, My Profile -> API Tokens, edit the token and add **Zone -> Workers Routes -> Edit** for that
+  zone. Without it the deploy stops with "No access to the specified resource".
+- Declaring `routes` switches the `workers.dev` address **off** unless `"workers_dev": true` is also set. The quote
+  form posts to that address, so keep `"workers_dev": true` in `wrangler.jsonc` (it is there now).
+
 You should see: Workers & Pages -> `aka-api` -> Settings -> Domains & Routes listing
 `admin.akabuilders.lk/api/*`.
 
