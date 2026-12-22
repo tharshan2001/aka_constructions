@@ -146,7 +146,7 @@ export function AdminApp() {
                   {view.kind === "overview" && <Overview data={data} email={email} />}
                   {view.kind === "leads" && <LeadsPanel onChanged={data.reload} />}
                   {view.kind === "media" && (
-                    <PageFrame scroll={false} title="Images" description="Photos you upload here can be used in any image field. New photos appear on the website after the next site deployment.">
+                    <PageFrame scroll={false} title="Images" description="Photos you upload here can be used in any image field. A photo shows on the website as soon as you save the page that uses it.">
                       <MediaLibrary />
                     </PageFrame>
                   )}

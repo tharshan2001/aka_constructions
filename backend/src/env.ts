@@ -25,7 +25,7 @@ export type Env = {
   /** Workflow file to start (default deploy-site.yml) and branch to run it on (default main). */
   GITHUB_WORKFLOW?: string;
   GITHUB_REF?: string;
-  /** Media upload: fine-grained token for the same repo with "Contents: Read and write" only (secret). */
+  /** Nightly backup: fine-grained token for the same repo with "Contents: Read and write" only (secret). Not used for images any more: those live in the database. */
   GITHUB_MEDIA_TOKEN?: string;
   /** Override the GitHub API address (tests and local development only). */
   GITHUB_API_URL?: string;

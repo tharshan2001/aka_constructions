@@ -11,10 +11,10 @@ Not included, on purpose:
 - **Quote requests** (names and phone numbers). The repository may be public, so personal data stays out of
   it. Download them any time from the dashboard: Quote requests -> **Download spreadsheet**. They are deleted from the
   database after 12 months automatically.
-- **Images.** They are already files in `public/uploads/` in git.
+- **Images.** Photos uploaded in the dashboard live in the database (`media` collection), so they are not in the nightly backup; older ones are files in `public/uploads/` in git. Keep the originals of anything you cannot replace.
 - **Secrets.** They live only in GitHub and Cloudflare.
 
-Setup: the backup uses the same `GITHUB_REPO` and `GITHUB_MEDIA_TOKEN` as image uploads (Contents: write).
+Setup: the backup uses `GITHUB_REPO` and `GITHUB_MEDIA_TOKEN` (a fine-grained token with Contents: write).
 If `main` is protected, let that token bypass the rule for `backups/**`. Backup commits do not trigger a site
 deploy.
 

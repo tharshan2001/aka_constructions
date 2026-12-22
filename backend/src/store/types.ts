@@ -24,6 +24,11 @@ export type ContentDoc = {
   updatedBy: string;
 };
 
+export type MediaKind = "webp" | "jpg" | "png";
+/** An uploaded picture. The name is the id: `<slug>-<hash>.<type>`, so the same bytes always get the same name. */
+export type MediaFile = { name: string; type: MediaKind; size: number; data: Uint8Array; createdAt: Date; createdBy: string };
+export type MediaInfo = Omit<MediaFile, "data">;
+
 /**
  * Everything the API needs from a database. The Worker only talks to this interface, so the
  * backend can be swapped (Mongo -> D1) without touching routes. See docs/backend-plan.md R1/R14.
@@ -47,6 +52,11 @@ export interface Store {
   /** Sign-in rate limiting. `key` is a salted hash (of an IP or an email), never the raw value. Old rows expire by themselves. */
   recordLoginFailure(key: string, at: Date): Promise<void>;
   countLoginFailures(key: string, since: Date): Promise<number>;
+  /** Saves a picture. Returns false (and changes nothing) when a picture with that name already exists. */
+  putMedia(file: MediaFile): Promise<boolean>;
+  getMedia(name: string): Promise<MediaFile | null>;
+  /** Newest first, without the picture bytes. */
+  listMedia(skip: number, limit: number): Promise<{ items: MediaInfo[]; total: number }>;
   getContent(name: string): Promise<ContentDoc | null>;
   /** Optimistic lock: fails with ConflictError if expectedUpdatedAt no longer matches. Keeps a revision. */
   putContent(name: string, data: unknown, by: string, expectedUpdatedAt: Date | null): Promise<ContentDoc>;

@@ -62,15 +62,17 @@ Editors save content in MongoDB; every site build copies it into `content/*.json
    previews, the sitemap, and each project's own page (`/projects/...`). The old Publish button and its GitHub
    token (`GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN`) are no longer used by the dashboard.
 
-5. **Image uploads.** Create a second fine-grained GitHub token for this one repository with only
-   "Contents: Read and write", then `npx wrangler secret put GITHUB_MEDIA_TOKEN` (`GITHUB_REPO` is shared
-   with Publish). The dashboard shrinks photos in the browser (max 1600 px, WebP), the Worker checks the file
-   type from its bytes (JPG, PNG, WebP only; SVG is refused) and the 1.5 MB limit, then commits it to
-   `public/uploads/` on `main`. Uploads do not trigger a deploy on their own (`paths-ignore` in
-   `deploy-site.yml`); they go live with the next Publish. If `main` is protected against direct pushes,
-   let this token's owner bypass the rule for `public/uploads/**`, or uploads will be refused (502).
-   Editors can always paste an external image address instead.
-6. **Backups** use the same token and run nightly; see `docs/restore.md` (also the restore drill).
+5. **Image uploads (nothing to set up).** Photos are stored in the database (the `media` collection) and
+   served by the Worker at `GET /api/media/<name>`, so a photo is live the moment it is uploaded and no GitHub
+   token is involved. The dashboard shrinks photos in the browser (max 1600 px, WebP), the Worker checks the file
+   type from its bytes (JPG, PNG, WebP only; SVG is refused) and the 1.5 MB limit, and names each file after
+   a hash of its contents, so the same picture is stored once and a cached copy never goes stale. Pictures are
+   sent with a one-year `immutable` cache header. The address saved in the content is the full Worker address
+   (`https://<worker>/api/media/<name>`). Photos already in `public/uploads/` keep working as before, and
+   editors can still paste any external image address. Storage: the free Atlas cluster holds 512 MB, which is
+   thousands of web-sized photos.
+6. **Backups** use a GitHub token (`GITHUB_REPO` + `GITHUB_MEDIA_TOKEN`, "Contents: Read and write") and run
+   nightly; see `docs/restore.md` (also the restore drill). Backups are optional.
 
 ### 4. First deploy
 Actions tab -> **Deploy site (Cloudflare Pages)** -> Run workflow, then **Deploy API (Cloudflare
@@ -88,8 +90,8 @@ Worker)**. Then set `forms.endpoint` in `content/settings.json` to
 | `CONTENT_MONGODB_URI` | GitHub secret | Build-time read-only database user (`site_build`) |
 | `CONTENT_REQUIRE_DB` | set by `deploy-site.yml` | Makes production builds fail rather than fall back to committed content |
 | `ADMIN_USERS`, `ADMIN_SESSION_SECRET` | Worker secrets | Dashboard sign-in (`docs/admin-login.md`) |
-| `GITHUB_REPO` | Worker secret | Repository for image uploads and nightly backups |
-| `GITHUB_MEDIA_TOKEN` | Worker secret | Image uploads and nightly backups (token: Contents read/write) |
+| `GITHUB_REPO` | Worker secret (optional) | Repository for nightly backups |
+| `GITHUB_MEDIA_TOKEN` | Worker secret (optional) | Nightly backups only (token: Contents read/write). Images no longer need it |
 | `GITHUB_WORKFLOW`, `GITHUB_REF` | Worker vars (optional) | Workflow file (default `deploy-site.yml`) and branch (default `main`) |
 | `TURNSTILE_SECRET` | Worker secret (optional) | CAPTCHA check on the quote form |
 | `ALLOWED_ORIGINS` | `backend/wrangler.jsonc` | Browser origins allowed to call the API and make changes |

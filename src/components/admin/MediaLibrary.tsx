@@ -35,7 +35,7 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
   const [page, setPage] = useState(1);
   const [fetching, setFetching] = useState(false);
   const items = list?.items ?? null;
-  const [problem, setProblem] = useState<"not_configured" | string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
@@ -59,7 +59,7 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
       .catch((error) => {
         if (!live) return;
         setFetching(false);
-        setProblem(error instanceof ApiError && error.code === "media_not_configured" ? "not_configured" : error instanceof Error ? error.message : "Could not load images.");
+        setProblem(error instanceof Error ? error.message : "Could not load images.");
       });
     return () => {
       live = false;
@@ -79,7 +79,7 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
         localPreviews.set(result.url, URL.createObjectURL(prepared.blob));
         last = result.url;
         if (result.existed) toast.info(`${file.name} was already uploaded, so nothing changed.`);
-        else toast.success(`Uploaded ${file.name} (${kb(result.size)}). It appears on the website after the next site deployment.`);
+        else toast.success(`Uploaded ${file.name} (${kb(result.size)}).`);
       }
       // New photos are listed first, so go back to the first page to show them.
       setPage(1);
@@ -89,8 +89,8 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
       toast.error(
         error instanceof ApiError && error.code === "unsupported_type"
           ? "That file is not a JPG, PNG or WebP image."
-          : error instanceof ApiError && error.code === "storage_unavailable"
-            ? "The image store did not accept the upload. Try again in a moment."
+          : error instanceof ApiError && error.code === "too_large"
+            ? "That photo is too big (the limit is 1.5 MB after shrinking). Try a smaller one."
             : error instanceof Error
               ? error.message
               : "Upload failed.",
@@ -100,15 +100,6 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
       setProgress(null);
       if (input.current) input.current.value = "";
     }
-  }
-
-  if (problem === "not_configured") {
-    return (
-      <Alert>
-        <AlertTitle>Photo uploads are switched off</AlertTitle>
-        <AlertDescription>Ask your web developer to turn them on. Until then, photos already on the website keep working.</AlertDescription>
-      </Alert>
-    );
   }
 
   // On the Images page the dropzone stays put, the photos scroll and the pager is pinned below (Ebee list-page pattern).
