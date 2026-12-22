@@ -7,12 +7,12 @@ import testimonials from "../../content/testimonials.json";
 import stats from "../../content/stats.json";
 import process_ from "../../content/process.json";
 import settings from "../../content/settings.json";
-import { authenticate } from "./admin-auth";
+import { authenticate, checkPassword, createSession } from "./admin-auth";
 import { readBackupStatus, runBackup } from "./backup";
 import { media } from "./media";
 import { pageParams } from "./paging";
 import type { Env } from "./env";
-import { allowedOrigin } from "./spam";
+import { allowedOrigin, hashIp } from "./spam";
 import { ConflictError, createStore, type Lead, type Store } from "./store";
 
 type Vars = { email: string; store: Store };
@@ -25,8 +25,56 @@ const PUBLISH_COOLDOWN_MS = 5 * 60 * 1000;
 
 export const admin = new Hono<{ Bindings: Env; Variables: Vars }>();
 
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_PER_IP = 8;
+const LOGIN_MAX_PER_EMAIL = 20;
+
+// Sign-in. This is the only /api/admin route that does not need a session, so it is registered before the check below.
+admin.post("/login", async (c) => {
+  const origin = c.req.header("origin");
+  if (!origin || !allowedOrigin(origin, c.env)) return c.json({ ok: false, error: "forbidden" }, 403);
+
+  const body = (await c.req.json().catch(() => null)) as { email?: unknown; password?: unknown } | null;
+  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
+  if (!email || !password || email.length > 200 || password.length > 200) return c.json({ ok: false, error: "invalid" }, 400);
+
+  const salt = c.env.IP_SALT ?? (c.env.STORE === "memory" ? "dev-salt" : "");
+  if (!salt) return c.json({ ok: false, error: "unavailable" }, 503);
+
+  const store = createStore(c.env);
+  try {
+    const ipKey = `ip:${await hashIp(c.req.header("cf-connecting-ip") ?? "unknown", salt)}`;
+    const emailKey = `email:${await hashIp(email, salt)}`;
+    const since = new Date(Date.now() - LOGIN_WINDOW_MS);
+    if ((await store.countLoginFailures(ipKey, since)) >= LOGIN_MAX_PER_IP || (await store.countLoginFailures(emailKey, since)) >= LOGIN_MAX_PER_EMAIL) {
+      return c.json({ ok: false, error: "rate_limited", message: "Too many attempts. Wait 15 minutes and try again.", retryAfterSeconds: LOGIN_WINDOW_MS / 1000 }, 429);
+    }
+
+    const editor = await checkPassword(c.env, email, password);
+    const session = editor ? await createSession(c.env, editor) : null;
+    if (editor && !session) {
+      console.error("ADMIN_SESSION_SECRET is missing or shorter than 32 characters");
+      return c.json({ ok: false, error: "unavailable" }, 503);
+    }
+    if (!editor || !session) {
+      const now = new Date();
+      await store.recordLoginFailure(ipKey, now);
+      await store.recordLoginFailure(emailKey, now);
+      return c.json({ ok: false, error: "bad_login", message: "That email and password do not match." }, 401);
+    }
+    return c.json({ ok: true, email: editor, token: session.token, expiresAt: session.expiresAt });
+  } finally {
+    try {
+      c.executionCtx.waitUntil(store.close());
+    } catch {
+      await store.close();
+    }
+  }
+});
+
 admin.use("*", async (c, next) => {
-  // The Access cookie is sent automatically by browsers, so changes must come from our own site (CSRF).
+  // Changes must come from our own site. The session token is not a cookie, but this also keeps stray tools out.
   if (c.req.method !== "GET" && c.req.method !== "OPTIONS") {
     const origin = c.req.header("origin");
     if (!origin || !allowedOrigin(origin, c.env)) return c.json({ ok: false, error: "forbidden" }, 403);

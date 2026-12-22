@@ -4,8 +4,9 @@ Implements docs/backend-plan.md: data layer, quote API, admin API (`src/admin.ts
 nightly backup (`src/backup.ts`). The admin UI is the site's /manage page; the build bridge is `scripts/pull-content.mjs`.
 
 ## Admin API (`/api/admin/*`, editors only)
-Every request needs a valid Cloudflare Access token for an email in `ADMIN_EMAILS` (setup: `docs/access-setup.md`);
-changes (PUT, POST, PATCH) also need an allowed `Origin`. Local dev: set `STORE=memory` and
+Every request except `POST /api/admin/login` needs `Authorization: Bearer <session token>` from a sign-in as an
+editor listed in `ADMIN_USERS` (setup: `docs/admin-login.md`); changes (PUT, POST, PATCH) also need an allowed
+`Origin`. Local dev: set `STORE=memory` and
 `ADMIN_DEV_EMAIL=you@local.test` in `.dev.vars` (ignored when a real database is configured).
 
 | Route | What it does |

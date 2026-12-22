@@ -29,6 +29,17 @@ describe.each(makers)("Store contract: %s", (_name, make) => {
     await store.ping();
   });
 
+  it("counts recent failed sign-ins per key", async () => {
+    const now = Date.now();
+    await store.recordLoginFailure("k-a", new Date(now - 2 * 60 * 60 * 1000));
+    await store.recordLoginFailure("k-a", new Date(now - 1000));
+    await store.recordLoginFailure("k-a", new Date(now));
+    await store.recordLoginFailure("k-b", new Date(now));
+    expect(await store.countLoginFailures("k-a", new Date(now - 15 * 60 * 1000))).toBe(2);
+    expect(await store.countLoginFailures("k-b", new Date(now - 15 * 60 * 1000))).toBe(1);
+    expect(await store.countLoginFailures("nobody", new Date(now - 15 * 60 * 1000))).toBe(0);
+  });
+
   it("stores and lists leads newest first", async () => {
     await store.addLead(lead({ name: "old", createdAt: new Date(Date.now() - 5000) }));
     await store.addLead(lead({ name: "new" }));

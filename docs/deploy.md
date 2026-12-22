@@ -49,12 +49,11 @@ Editors save content in MongoDB; every site build copies it into `content/*.json
    connection string as the GitHub secret `CONTENT_MONGODB_URI`. When this secret exists, the production
    deploy FAILS if the database cannot be read or the saved content is invalid, so the live site stays on its
    last good version. Without it, builds use the committed `content/*.json`. Pull requests never get it.
-2. **Cloudflare Access.** Follow `docs/access-setup.md` end to end. It needs a custom domain so the site and
-   the API share one hostname (`example.com/manage` and `example.com/api/admin`); on separate `pages.dev` and
-   `workers.dev` addresses the sign-in cookie is not sent to the API.
-3. **Worker secrets** (kept across deploys; run from `backend/`):
-   `npx wrangler secret put ACCESS_TEAM_DOMAIN` (like `team.cloudflareaccess.com`, no `https://`), `ACCESS_AUD`,
-   `ADMIN_EMAILS` (comma-separated editor emails; must match the Access policy).
+2. **Dashboard login.** Follow `docs/admin-login.md`: two Worker secrets, `ADMIN_USERS` (editors and their
+   password hashes) and `ADMIN_SESSION_SECRET`. No third-party service or custom domain is needed; the
+   dashboard and the API can stay on `pages.dev` and `workers.dev`.
+3. **Worker secrets** (kept across deploys; run from `backend/`): the two above, plus the ones in the table
+   below.
 4. **Publish button.** Create a fine-grained GitHub token for this one repository with only
    "Actions: Read and write". Then `npx wrangler secret put GITHUB_REPO` (`owner/repo`) and
    `npx wrangler secret put GITHUB_DISPATCH_TOKEN`. Publish then starts the "Deploy site" workflow
@@ -86,7 +85,7 @@ Worker)**. Then set `forms.endpoint` in `content/settings.json` to
 | `IP_SALT` | GitHub secret, pushed to the Worker | Hashing visitor IPs (never stored raw) |
 | `CONTENT_MONGODB_URI` | GitHub secret | Build-time read-only database user (`site_build`) |
 | `CONTENT_REQUIRE_DB` | set by `deploy-site.yml` | Makes production builds fail rather than fall back to committed content |
-| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ADMIN_EMAILS` | Worker secrets | Dashboard sign-in (`docs/access-setup.md`) |
+| `ADMIN_USERS`, `ADMIN_SESSION_SECRET` | Worker secrets | Dashboard sign-in (`docs/admin-login.md`) |
 | `GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN` | Worker secrets | Publish button (token: Actions read/write) |
 | `GITHUB_MEDIA_TOKEN` | Worker secret | Image uploads and nightly backups (token: Contents read/write) |
 | `DEPLOY_HOOK_URL` | Worker secret (optional) | Publish through a hook instead of GitHub |
@@ -96,7 +95,7 @@ Worker)**. Then set `forms.endpoint` in `content/settings.json` to
 | `STORE`, `ADMIN_DEV_EMAIL` | `backend/.dev.vars` only | Local development; never set in production |
 | `NEXT_PUBLIC_API_URL` | build env (optional) | Only if the API is on a different hostname; leave empty for the same-origin setup |
 
-Where to read next: `docs/access-setup.md` (sign-in), `docs/dashboard-guide.md` (for editors),
+Where to read next: `docs/admin-login.md` (sign-in), `docs/dashboard-guide.md` (for editors),
 `docs/restore.md` (backups and restore), `docs/backend-plan.md` (design and risks).
 
 ## Security notes (what is already built in)
@@ -108,8 +107,9 @@ Where to read next: `docs/access-setup.md` (sign-in), `docs/dashboard-guide.md` 
 - **Browser protections:** `public/_headers` sets a strict Content-Security-Policy, HSTS, no framing,
   no MIME sniffing, a locked-down Permissions-Policy, and long caching for hashed assets. `/admin/*`
   gets its own policy and is `noindex` and `no-store`.
-- **Dashboard sign-in:** Cloudflare Access in front, and the Worker verifies the Access token (signature,
-  audience, issuer, expiry) and an email allow-list on every admin call. Changes also need an allowed origin.
+- **Dashboard sign-in:** email and password, checked by the Worker (PBKDF2 hashes only, 12-hour signed session
+  token, failed attempts rate-limited). Every admin call re-checks the token and that the editor is still on the
+  list. Changes also need an allowed origin.
 - **API protections:** origin allow-list, input validation, honeypot, per-IP rate limit (IPs are
   stored only as salted hashes), duplicate suppression, and an optional Turnstile check.
 - **Supply chain:** Dependabot updates npm packages and the actions themselves. Actions are pinned

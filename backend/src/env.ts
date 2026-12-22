@@ -12,13 +12,11 @@ export type Env = {
   SPIKE_KEY?: string;
   /** Cloudflare Turnstile secret. Unset = CAPTCHA check skipped. */
   TURNSTILE_SECRET?: string;
-  /** Cloudflare Access team domain, e.g. "company.cloudflareaccess.com". */
-  ACCESS_TEAM_DOMAIN?: string;
-  /** Audience tag of the Access application that protects /admin and /api/admin. */
-  ACCESS_AUD?: string;
-  /** Comma-separated editor emails allowed to use the admin API. */
-  ADMIN_EMAILS?: string;
-  /** Local development only (needs STORE=memory): act as this editor without Access. */
+  /** Editors who may sign in to the dashboard: `email=salt.hash`, comma separated (secret). Make entries with `npm run admin:user`. */
+  ADMIN_USERS?: string;
+  /** Random string (32+ characters) that signs dashboard sessions (secret). Changing it signs everyone out. */
+  ADMIN_SESSION_SECRET?: string;
+  /** Local development only (needs STORE=memory): act as this editor without signing in. */
   ADMIN_DEV_EMAIL?: string;
   /** Publish option A (recommended): start the "Deploy site" GitHub Actions workflow. "owner/repo". */
   GITHUB_REPO?: string;

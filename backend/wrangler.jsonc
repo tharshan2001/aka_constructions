@@ -8,12 +8,8 @@
   "observability": { "enabled": true },
   // Daily keep-alive so the free Atlas cluster is never idle (see docs/backend-plan.md R3).
   "triggers": { "crons": ["0 3 * * *"] },
-  // Keep the workers.dev address on: the public quote form posts to it. Declaring "routes" without this line turns
-  // workers.dev OFF on the next deploy, which takes the quote form down.
+  // The public site and the dashboard both call this Worker on its workers.dev address.
   "workers_dev": true,
-  // Admin hostname route (admin.akabuilders.lk/api/*): add it once the deploy token can edit Worker routes for the
-  // akabuilders.lk zone, and keep "workers_dev": true. See docs/access-akabuilders.md, step 5.
-  // "routes": [{ "pattern": "admin.akabuilders.lk/api/*", "zone_name": "akabuilders.lk" }],
   "vars": {
     // Comma-separated origins allowed to call the API from a browser. Add your custom domain here once it exists.
     "ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:3100,https://aka-construction.pages.dev,https://akabuilders.lk,https://www.akabuilders.lk,https://admin.akabuilders.lk"

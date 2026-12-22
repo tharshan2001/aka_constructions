@@ -8,7 +8,7 @@ done and tested against a real local MongoDB. Media upload (browser resize,
 Worker commits to the repo) is done. Nightly content backups to the repo, restore script and runbook (docs/restore.md) are done and
 tested against a real local MongoDB. NOT done: spike on real
 Atlas/Cloudflare free tiers (needs accounts), backups/restore drill,
-Cloudflare Access setup and the Pages deploy hook. Decap CMS (/admin) stays until the spike passes and /manage
+the Pages deploy hook. (Sign-in was later changed from Cloudflare Access to a Worker login: see docs/admin-login.md; the Access wording below is historical.) Decap CMS (/admin) stays until the spike passes and /manage
 is verified against the real stack. Hosting target is now Cloudflare Pages with GitHub Actions
 CI/CD (see docs/deploy.md); GitHub Pages remains as a manual fallback workflow.
 

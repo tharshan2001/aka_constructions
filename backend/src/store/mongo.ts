@@ -89,6 +89,15 @@ export class MongoStore implements Store {
   async hasRecentLead(phone: string, since: Date) {
     return !!(await (await this.leads()).findOne({ phone, createdAt: { $gte: since } }, { projection: { _id: 1 } }));
   }
+  private async failures(): Promise<Collection<{ key: string; at: Date }>> {
+    return (await this.database()).collection<{ key: string; at: Date }>("login_failures");
+  }
+  async recordLoginFailure(key: string, at: Date) {
+    await (await this.failures()).insertOne({ key, at });
+  }
+  async countLoginFailures(key: string, since: Date) {
+    return (await this.failures()).countDocuments({ key, at: { $gte: since } });
+  }
 
   async getContent(name: string): Promise<ContentDoc | null> {
     const row = await (await this.contentCol()).findOne({ _id: name });
