@@ -3,6 +3,10 @@
 Implements docs/backend-plan.md: data layer, quote API, admin API (`src/admin.ts`), image upload (`src/media.ts`),
 nightly backup (`src/backup.ts`). The admin UI is the site's /manage page; the build bridge is `scripts/pull-content.mjs`.
 
+## Public images (`GET /api/media/:name`, no sign-in)
+Serves a picture uploaded in the dashboard, with its real type, `Cache-Control: public, max-age=31536000, immutable`
+and `nosniff`. Names are `<slug>-<8 hex of the content hash>.<webp|jpg|png>`; anything else is a 404.
+
 ## Public content (`GET /api/content`, no sign-in)
 The website's live content: every section an editor has saved (and that still passes the content rules), as
 `{ ok, updatedAt, content: { settings, services, ... } }`. Sections nobody has saved are left out, so the site keeps
@@ -23,7 +27,7 @@ editor listed in `ADMIN_USERS` (setup: `docs/admin-login.md`); changes (PUT, POS
 | `GET /content/:name/revisions?page&pageSize`, `POST /content/:name/restore` | History (paged, default 10, max 50) and restore (saved as a new version) |
 | `GET /leads?page&pageSize&status`, `PATCH /leads/:id` | Quote requests, paged on the server (default 20, max 100; new first, then newest; `status` = new, contacted, closed or all). The reply has `total`, `page`, `pageSize` and `counts` per status. No IP hash. `PATCH` updates `status` and/or `note` (max 500 characters) |
 | `GET /export/leads` | Quote requests as a CSV (spreadsheet formulas neutralised) |
-| `GET /media?page&pageSize`, `POST /media` | List uploaded images (paged, default 24, max 100; GitHub returns the whole folder, up to 1,000 files, and the Worker slices it); upload one (JPG/PNG/WebP, 1.5 MB, committed to `public/uploads/`) |
+| `GET /media?page&pageSize`, `POST /media` | List uploaded images, newest first (paged, default 24, max 100); upload one (JPG/PNG/WebP, 1.5 MB). Stored in the database; each reply carries the full public `url` |
 | `GET /publish`, `POST /publish` | Optional: last build request; start a site build through GitHub or `DEPLOY_HOOK_URL` (one per 5 minutes). The dashboard no longer uses it: content is served live from `GET /api/content` |
 | `GET /backup`, `POST /backup` | Last backup result; run a backup now |
 

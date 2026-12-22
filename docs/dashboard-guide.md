@@ -34,8 +34,8 @@ Pick a page in the sidebar. **Company & pages** is split into small pages: Compa
 - Drag photos in or choose them. JPG, PNG and WebP only. They are shrunk automatically for the website.
 - On a picture field use **Change photo** or **Remove**. "Use an image address instead" is for a picture that
   lives on another website.
-- Uploaded photos appear on the website after the next site deployment (text changes do not wait for that). If you
-  see "Photo uploads are switched off", ask the site owner to turn them on.
+- An uploaded photo is ready at once. It shows on the website as soon as you save the page that uses it, like any
+  other change. The limit is 1.5 MB after shrinking.
 
 ### 4. Your changes go live by themselves
 - There is no Publish step. When you press **Save**, the change is on the website within a few seconds. Refresh

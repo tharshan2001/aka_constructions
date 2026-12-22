@@ -131,6 +131,22 @@ describe.each(makers)("Store contract: %s", (_name, make) => {
     expect(mine[0].data).toEqual({ v: 2 });
   });
 
+  it("stores pictures once, returns the same bytes, and lists newest first without the bytes", async () => {
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3, 250, 0, 7]);
+    const file = (name: string, at: number) => ({ name, type: "jpg" as const, size: bytes.length, data: bytes, createdAt: new Date(at), createdBy: "ed@aka.test" });
+    expect(await store.putMedia(file("one-11111111.jpg", 1000))).toBe(true);
+    expect(await store.putMedia(file("one-11111111.jpg", 2000))).toBe(false);
+    expect(await store.putMedia(file("two-22222222.jpg", 3000))).toBe(true);
+    const got = await store.getMedia("one-11111111.jpg");
+    expect([...got!.data]).toEqual([...bytes]);
+    expect(got!.createdAt.getTime()).toBe(1000);
+    expect(await store.getMedia("missing-00000000.jpg")).toBeNull();
+    const page = await store.listMedia(0, 10);
+    expect(page.total).toBe(2);
+    expect(page.items.map((i) => i.name)).toEqual(["two-22222222.jpg", "one-11111111.jpg"]);
+    expect(page.items[0]).not.toHaveProperty("data");
+    expect((await store.listMedia(1, 1)).items.map((i) => i.name)).toEqual(["one-11111111.jpg"]);
+  });
   it("returns spike timings", async () => {
     const t = await store.spike();
     expect(Object.keys(t)).toContain("pingMs");

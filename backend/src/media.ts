@@ -1,10 +1,10 @@
 import { Hono } from "hono";
 import type { Env } from "./env";
 import { pageParams } from "./paging";
+import { createStore, type MediaKind, type Store } from "./store";
 
 /** Same ceiling as the CI check in scripts/validate-content.mjs, so an upload can never fail the build. */
 export const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
-const FOLDER = "public/uploads";
 
 /** Identifies the file by its bytes, not its name or the type the browser claims. SVG is refused on purpose (it can carry scripts). */
 export function sniff(bytes: Uint8Array): "webp" | "jpg" | "png" | null {
@@ -35,40 +35,28 @@ async function shortHash(bytes: Uint8Array) {
   return [...digest.slice(0, 4)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const configured = (env: Env) => !!(env.GITHUB_REPO && env.GITHUB_MEDIA_TOKEN);
-const github = (env: Env, path: string, init: RequestInit = {}) =>
-  fetch(`${env.GITHUB_API_URL || "https://api.github.com"}/repos/${env.GITHUB_REPO}/contents/${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${env.GITHUB_MEDIA_TOKEN}`,
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "aka-api",
-      ...init.headers,
-    },
-  });
+const MIME: Record<MediaKind, string> = { webp: "image/webp", jpg: "image/jpeg", png: "image/png" };
+const NAME = /^[a-z0-9-]{1,60}-[0-9a-f]{8}\.(webp|jpg|png)$/;
 
-export const media = new Hono<{ Bindings: Env }>();
+/** Full address of a stored picture. Absolute, because the website and this Worker live on different hosts. */
+const urlFor = (request: Request, name: string) => `${new URL(request.url).origin}/api/media/${name}`;
 
-/** Images already in the repo. They go live on the next Publish, like every other change. */
+/** Editor routes, mounted under /api/admin/media (the sign-in check and the store come from the admin middleware). */
+export const media = new Hono<{ Bindings: Env; Variables: { email: string; store: Store } }>();
+
 media.get("/", async (c) => {
-  if (!configured(c.env)) return c.json({ ok: false, error: "media_not_configured" }, 501);
-  const ref = encodeURIComponent(c.env.GITHUB_REF || "main");
-  const response = await github(c.env, `${FOLDER}?ref=${ref}`).catch(() => null);
-  if (response?.status === 404) return c.json({ ok: true, items: [], total: 0, page: 1, pageSize: 24 });
-  if (!response?.ok) return c.json({ ok: false, error: "storage_unavailable" }, 502);
-  const files = (await response.json()) as { name: string; size: number; type: string }[];
-  const items = files
-    .filter((f) => f.type === "file" && /\.(webp|jpe?g|png)$/i.test(f.name))
-    .map((f) => ({ name: f.name, size: f.size, url: `/uploads/${f.name}` }))
-    .reverse();
-  // GitHub lists the whole folder in one reply (up to 1,000 files), so the Worker slices it into pages.
   const { page, pageSize, skip } = pageParams((k) => c.req.query(k), 24, 100);
-  return c.json({ ok: true, items: items.slice(skip, skip + pageSize), total: items.length, page, pageSize });
+  const { items, total } = await c.get("store").listMedia(skip, pageSize);
+  return c.json({
+    ok: true,
+    items: items.map((f) => ({ name: f.name, size: f.size, url: urlFor(c.req.raw, f.name) })),
+    total,
+    page,
+    pageSize,
+  });
 });
 
 media.post("/", async (c) => {
-  if (!configured(c.env)) return c.json({ ok: false, error: "media_not_configured" }, 501);
   if (Number(c.req.header("content-length") ?? 0) > MAX_IMAGE_BYTES + 100_000) return c.json({ ok: false, error: "too_large" }, 413);
 
   const form = await c.req.parseBody().catch(() => null);
@@ -83,18 +71,41 @@ media.post("/", async (c) => {
   // The hash in the name makes the file content-addressed: the same picture twice is one file, and a
   // different picture can never overwrite an existing one.
   const name = `${slugify(typeof form?.name === "string" && form.name ? form.name : file.name)}-${await shortHash(bytes)}.${type}`;
-  const path = `${FOLDER}/${name}`;
-  const ref = c.env.GITHUB_REF || "main";
-  const url = `/uploads/${name}`;
+  const created = await c.get("store").putMedia({ name, type, size: bytes.length, data: bytes, createdAt: new Date(), createdBy: c.get("email") });
+  return c.json({ ok: true, url: urlFor(c.req.raw, name), name, size: bytes.length, existed: !created }, created ? 201 : 200);
+});
 
-  const existing = await github(c.env, `${path}?ref=${encodeURIComponent(ref)}`).catch(() => null);
-  if (existing?.status === 200) return c.json({ ok: true, url, name, size: bytes.length, existed: true });
-  if (existing && existing.status !== 404) return c.json({ ok: false, error: "storage_unavailable" }, 502);
+/**
+ * The pictures themselves, mounted at /api/media/:name with no sign-in: they are shown on the public website.
+ * A name is made of its content hash, so a cached copy can never go stale.
+ */
+export const publicMedia = new Hono<{ Bindings: Env }>();
 
-  const saved = await github(c.env, path, {
-    method: "PUT",
-    body: JSON.stringify({ message: `Add ${name} (uploaded from the dashboard)`, content: toBase64(bytes), branch: ref }),
-  }).catch(() => null);
-  if (!saved?.ok) return c.json({ ok: false, error: "storage_unavailable" }, 502);
-  return c.json({ ok: true, url, name, size: bytes.length, existed: false }, 201);
+publicMedia.get("/:name", async (c) => {
+  const name = c.req.param("name");
+  if (!NAME.test(name)) return c.notFound();
+  const store = createStore(c.env);
+  try {
+    const file = await store.getMedia(name);
+    if (!file) return c.notFound();
+    return new Response(file.data, {
+      headers: {
+        "Content-Type": MIME[file.type],
+        "Content-Length": String(file.data.length),
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff",
+        "Cross-Origin-Resource-Policy": "cross-origin",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+      },
+    });
+  } catch (error) {
+    console.error("media read failed", error instanceof Error ? error.message : error);
+    return c.json({ ok: false, error: "unavailable" }, 503);
+  } finally {
+    try {
+      c.executionCtx.waitUntil(store.close());
+    } catch {
+      await store.close();
+    }
+  }
 });

@@ -1,4 +1,4 @@
-import { ConflictError, tidyChannels, type ContentDoc, type Lead, type Store } from "./types";
+import { ConflictError, tidyChannels, type ContentDoc, type Lead, type MediaFile, type Store } from "./types";
 
 /** In-memory store for tests and local dev (STORE=memory). Data is lost on restart. */
 export class MemoryStore implements Store {
@@ -6,6 +6,7 @@ export class MemoryStore implements Store {
   content = new Map<string, ContentDoc>();
   revisions: ContentDoc[] = [];
   loginFailures: { key: string; at: Date }[] = [];
+  media = new Map<string, MediaFile>();
 
   async ping() {}
   async ensureIndexes() {}
@@ -53,6 +54,18 @@ export class MemoryStore implements Store {
   }
   async countLoginFailures(key: string, since: Date) {
     return this.loginFailures.filter((f) => f.key === key && f.at >= since).length;
+  }
+  async putMedia(file: MediaFile) {
+    if (this.media.has(file.name)) return false;
+    this.media.set(file.name, { ...file, data: file.data.slice() });
+    return true;
+  }
+  async getMedia(name: string) {
+    return this.media.get(name) ?? null;
+  }
+  async listMedia(skip: number, limit: number) {
+    const all = [...this.media.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.name.localeCompare(a.name));
+    return { items: all.slice(skip, skip + limit).map(({ data: _data, ...info }) => info), total: all.length };
   }
   async getContent(name: string) {
     return this.content.get(name) ?? null;

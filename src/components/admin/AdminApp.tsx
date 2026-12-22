@@ -115,7 +115,6 @@ export function AdminApp() {
 
   const signedIn = email !== null;
   const newLeads = data.leadCounts?.new ?? 0;
-  const wide = view.kind === "leads";
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -135,8 +134,8 @@ export function AdminApp() {
             </div>
           </header>
           {/* Ebee admin shell: one screen tall, header fixed, and each page owns its own scrolling body and pinned footer. */}
-          <main id="main-content" className="flex min-h-0 flex-1 flex-col px-4 pt-4 pb-3 sm:px-6 sm:pt-6 lg:px-8">
-            <div id="page" className={`mx-auto flex min-h-0 w-full flex-1 flex-col ${wide ? "max-w-5xl" : "max-w-4xl"}`}>
+          <main id="main-content" className="flex min-h-0 flex-1 flex-col px-4 pt-4 pb-3">
+            <div id="page" className="flex min-h-0 w-full flex-1 flex-col">
               {!signedIn ? (
                 <div aria-busy="true" className="grid gap-4">
                   <Skeleton className="h-8 w-56" />
@@ -147,7 +146,7 @@ export function AdminApp() {
                   {view.kind === "overview" && <Overview data={data} email={email} />}
                   {view.kind === "leads" && <LeadsPanel onChanged={data.reload} />}
                   {view.kind === "media" && (
-                    <PageFrame scroll={false} title="Images" description="Photos you upload here can be used in any image field. New photos go live on the next Publish.">
+                    <PageFrame scroll={false} title="Images" description="Photos you upload here can be used in any image field. A photo shows on the website as soon as you save the page that uses it.">
                       <MediaLibrary />
                     </PageFrame>
                   )}

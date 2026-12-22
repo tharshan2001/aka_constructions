@@ -1,6 +1,6 @@
-import { MongoClient, ObjectId, type Collection, type Db, type MongoClientOptions } from "mongodb";
+import { Binary, MongoClient, ObjectId, type Collection, type Db, type MongoClientOptions } from "mongodb";
 import { ensureIndexes } from "./indexes.mjs";
-import { ConflictError, tidyChannels, type ContentDoc, type Lead, type Store } from "./types";
+import { ConflictError, tidyChannels, type ContentDoc, type Lead, type MediaFile, type Store } from "./types";
 
 type ContentRow = { _id: string; data: unknown; updatedAt: Date; updatedBy: string };
 type RevisionRow = { name: string; data: unknown; updatedAt: Date; updatedBy: string; savedAt: Date };
@@ -36,6 +36,30 @@ export class MongoStore implements Store {
   }
   private async revisionCol(): Promise<Collection<RevisionRow>> {
     return (await this.database()).collection<RevisionRow>("revisions");
+  }
+
+  private async mediaCol(): Promise<Collection<{ _id: string; type: MediaFile["type"]; size: number; data: Binary; createdAt: Date; createdBy: string }>> {
+    return (await this.database()).collection("media");
+  }
+  async putMedia(file: MediaFile) {
+    try {
+      await (await this.mediaCol()).insertOne({ _id: file.name, type: file.type, size: file.size, data: new Binary(file.data), createdAt: file.createdAt, createdBy: file.createdBy });
+      return true;
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) return false; // same name, same bytes: already stored
+      throw error;
+    }
+  }
+  async getMedia(name: string) {
+    const row = await (await this.mediaCol()).findOne({ _id: name });
+    if (!row) return null;
+    return { name: row._id, type: row.type, size: row.size, data: row.data.buffer.slice(0, row.data.length()), createdAt: row.createdAt, createdBy: row.createdBy };
+  }
+  async listMedia(skip: number, limit: number) {
+    const col = await this.mediaCol();
+    const total = await col.countDocuments({});
+    const rows = await col.find({}, { projection: { data: 0 } }).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).toArray();
+    return { items: rows.map((r) => ({ name: r._id, type: r.type, size: r.size, createdAt: r.createdAt, createdBy: r.createdBy })), total };
   }
 
   async ping() {
