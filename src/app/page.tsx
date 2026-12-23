@@ -15,6 +15,10 @@ import { SiteProvider } from "@/components/site/SiteProvider";
 import { StatsStrip } from "@/components/site/StatsStrip";
 import { Testimonials } from "@/components/site/Testimonials";
 
+// The pinned 3D build sequence and the "How a build unfolds" timelapse are hidden for now. Their code is kept;
+// set this to true to show both again.
+const SHOW_BUILD_SECTIONS = false;
+
 export default function Home() {
   return (
     <div className="site-root min-h-screen bg-white">
@@ -24,11 +28,11 @@ export default function Home() {
           <main>
             <Hero />
             <StatsStrip />
-            <BuildStages />
+            {SHOW_BUILD_SECTIONS && <BuildStages />}
             <Services />
             <Projects />
             <InteriorsWipe />
-            <LazyHouseTimelapse />
+            {SHOW_BUILD_SECTIONS && <LazyHouseTimelapse />}
             <About />
             <Process />
             <Testimonials />
