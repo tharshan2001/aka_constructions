@@ -6,6 +6,7 @@ import { CtaBanner } from "@/components/site/CtaBanner";
 import { GoogleReviews } from "@/components/site/GoogleReviews";
 import { Footer } from "@/components/site/Footer";
 import { Header } from "@/components/site/Header";
+import { Maintenance } from "@/components/site/Maintenance";
 import { Hero } from "@/components/site/Hero";
 import { Process } from "@/components/site/Process";
 import { Projects } from "@/components/site/Projects";
@@ -19,7 +20,11 @@ import { Testimonials } from "@/components/site/Testimonials";
 // set this to true to show both again.
 const SHOW_BUILD_SECTIONS = false;
 
+// Set to true to replace the whole home page with a "back soon" notice; set it back to false to go live again.
+const MAINTENANCE_MODE = true;
+
 export default function Home() {
+  if (MAINTENANCE_MODE) return <Maintenance />;
   return (
     <div className="site-root min-h-screen bg-white">
       <ContentProvider>
