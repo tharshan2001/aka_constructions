@@ -21,7 +21,7 @@ import { Testimonials } from "@/components/site/Testimonials";
 const SHOW_BUILD_SECTIONS = false;
 
 // Set to true to replace the whole home page with a "back soon" notice; set it back to false to go live again.
-const MAINTENANCE_MODE = true;
+const MAINTENANCE_MODE = false;
 
 export default function Home() {
   if (MAINTENANCE_MODE) return <Maintenance />;
