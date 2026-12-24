@@ -7,9 +7,11 @@ type LogoProps = {
   compact?: boolean;
   /** Show the company tagline under the name (used in the footer). */
   showTagline?: boolean;
+  /** Animate "AKA" in when the page opens (header only). */
+  animate?: boolean;
 };
 
-export function Logo({ compact = false, showTagline = false }: LogoProps) {
+export function Logo({ compact = false, showTagline = false, animate = false }: LogoProps) {
   const { settings } = useContent();
   // "AKA Construction Works" -> "AKA" + "Construction Works". Edit the name in the CMS settings.
   const [first, ...rest] = settings.company.name.split(" ");
@@ -25,11 +27,21 @@ export function Logo({ compact = false, showTagline = false }: LogoProps) {
       />
       <span className="leading-none">
         <span className={`block font-display font-extrabold tracking-tight text-white ${compact ? "text-2xl" : "text-[28px]"}`}>
-          {first}
+          {animate ? (
+            <span aria-label={first}>
+              {[...first].map((letter, index) => (
+                <span key={index} aria-hidden="true" className="aka-letter" style={{ animationDelay: `${150 + index * 140}ms` }}>
+                  {letter}
+                </span>
+              ))}
+            </span>
+          ) : (
+            first
+          )}
         </span>
         {second && (
           <span
-            className={`mt-1 block border-t-2 border-brand pt-1 font-display font-bold uppercase tracking-[0.14em] text-white ${compact ? "text-[8px]" : "text-[9px]"}`}
+            className={`${animate ? "aka-rule " : ""}mt-1 block border-t-2 border-brand pt-1 font-display font-bold uppercase tracking-[0.14em] text-white ${compact ? "text-[8px]" : "text-[9px]"}`}
           >
             {second}
           </span>
