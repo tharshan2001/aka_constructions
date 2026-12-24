@@ -45,6 +45,12 @@ export function postalAddress(lines: string[]) {
   };
 }
 
+/** A full Google Maps address holds the pin as "!3d<latitude>!4d<longitude>". Short share links do not, and give null. */
+export function mapPin(link: string) {
+  const m = /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(link);
+  return m && { "@type": "GeoCoordinates", latitude: Number(m[1]), longitude: Number(m[2]) };
+}
+
 /** The company's name on its Google Business Profile, so both are understood as one business. */
 const GOOGLE_PROFILE_NAME = "AKA Construction (PVT LTD)";
 
@@ -52,6 +58,7 @@ const GOOGLE_PROFILE_NAME = "AKA Construction (PVT LTD)";
 export function businessJsonLd(settings: Settings, services: Service[]) {
   const profiles = Object.values(settings.footer.social).filter(Boolean);
   const hours = openingHours(settings.company.hours);
+  const geo = mapPin(settings.googleReviews.profileUrl);
   return {
     "@context": "https://schema.org",
     "@type": "GeneralContractor",
@@ -66,6 +73,7 @@ export function businessJsonLd(settings: Settings, services: Service[]) {
     email: settings.company.email,
     address: postalAddress(settings.company.address),
     ...(hours && { openingHours: hours }),
+    ...(geo && { geo }),
     areaServed: { "@type": "Country", name: "Sri Lanka" },
     ...(settings.googleReviews.profileUrl && { hasMap: settings.googleReviews.profileUrl }),
     ...(profiles.length > 0 && { sameAs: profiles }),
