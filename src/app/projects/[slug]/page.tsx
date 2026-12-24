@@ -46,7 +46,7 @@ export default async function ProjectPage({ params }: PageProps) {
               <Logo />
             </Link>
             <Link
-              href="/#projects"
+              href="/projects/"
               className="text-xs font-bold uppercase tracking-wider text-slate-300 transition-colors hover:text-brand"
             >
               ← All projects
