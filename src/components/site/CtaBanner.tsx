@@ -3,6 +3,7 @@
 import { Icon } from "@/components/icons";
 import { useSite } from "@/components/site/SiteProvider";
 import { useContent } from "@/components/site/ContentProvider";
+import { imageSet } from "@/lib/image-set";
 
 export function CtaBanner() {
   const { settings } = useContent();
@@ -13,7 +14,8 @@ export function CtaBanner() {
       <img
         loading="lazy"
         decoding="async"
-        src={settings.cta.image}
+        {...imageSet(settings.cta.image, [640, 960, 1600])}
+        sizes="100vw"
         alt={settings.cta.imageAlt}
         className="absolute inset-0 h-full w-full object-cover opacity-20"
       />

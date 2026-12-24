@@ -14,14 +14,10 @@ no API key, no billing and nothing to keep running.
 
 ## Adding or changing reviews
 
-### In the dashboard (`/manage`)
+In the dashboard (`/manage`):
 1. Open **Website content → Google reviews**.
 2. Fill in the fields below, then press **Save** (or Ctrl/Cmd + S).
 3. It is live on the website within a few seconds. No publish step.
-
-### In the older editor (`/admin`)
-1. Open **Page Text & Settings → Settings → Google reviews**.
-2. Fill in the fields, **Save**, then move the draft to **Ready** and **Publish** (see [editor-guide.md](editor-guide.md)).
 
 ## The fields
 | Field | What to enter |
@@ -57,7 +53,6 @@ Each review has:
 - Content shape: `googleReviews` in `shared/content-schemas.mjs`. It has a default, so content saved before
   this existed (for example a database copy) still passes the build check.
 - Component: `src/components/site/GoogleReviews.tsx`, placed after `Testimonials` in `src/app/page.tsx`.
-- CMS: the `googleReviews` group in `public/admin/config.yml`, and the "Google reviews" page in
-  `SETTINGS_PARTS` in `src/components/admin/nav.ts` for the dashboard.
+- Dashboard: the "Google reviews" page in `SETTINGS_PARTS` in `src/components/admin/nav.ts`.
 - An earlier version fetched reviews live through the Google Places API. It was removed because it needs a
   billing account; the Worker has no `/api/reviews` route any more.

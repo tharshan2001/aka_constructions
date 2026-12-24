@@ -26,6 +26,13 @@ async function defer(c: Context, work: Promise<unknown>) {
   }
 }
 
+// The Worker sits behind Cloudflare's cache (wrangler.jsonc), so storing a response must be a decision, never a default:
+// leads, sign-ins and errors are all no-store unless a route says otherwise.
+app.use("*", async (c, next) => {
+  await next();
+  if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
+});
+
 app.use(
   "/api/*",
   cors({

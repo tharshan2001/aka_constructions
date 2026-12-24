@@ -14,6 +14,7 @@ import Link from "next/link";
 import type { Project } from "@/lib/data/projects";
 import { QuoteModal } from "@/components/site/QuoteModal";
 import { captureAttribution } from "@/lib/attribution";
+import { imageSet } from "@/lib/image-set";
 
 type SiteContextValue = {
   openQuote: (prefill?: string) => void;
@@ -109,7 +110,8 @@ export function SiteProvider({ children }: { children: ReactNode }) {
           >
             <div className="relative h-64 bg-charcoal-deep">
               <img
-                src={project.image}
+                {...imageSet(project.image)}
+                sizes="(min-width: 672px) 672px, 100vw"
                 alt={project.title}
                 className="h-full w-full object-cover"
               />

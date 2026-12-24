@@ -28,13 +28,13 @@ export const metadata: Metadata = {
     description: settings.seo.description,
     url: "./",
     locale: "en_LK",
-    images: [{ url: settings.hero.poster, alt: settings.company.name }],
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: `${settings.company.name} logo` }],
   },
   twitter: {
     card: "summary_large_image",
     title: settings.seo.title,
     description: settings.seo.description,
-    images: [settings.hero.poster],
+    images: ["/og-image.png"],
   },
 };
 
