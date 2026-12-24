@@ -7,19 +7,17 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Strict-Transport-Security: max-age=31536000
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' https://videos.pexels.com https://assets.mixkit.co; font-src 'self'; connect-src 'self' https://*.workers.dev https://api.web3forms.com https://formspree.io https://cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self'; font-src 'self'; connect-src 'self' https://*.workers.dev https://api.web3forms.com https://formspree.io https://cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 
 # Built, hashed assets never change: cache for a year.
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
 
-# The CMS admin page needs the Decap script from jsdelivr, GitHub's API and the login proxy.
-# "!" removes the site-wide CSP first so the two policies don't stack (stacking would block Decap).
-/admin/*
-  ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
-  Cache-Control: no-store
-  X-Robots-Tag: noindex
+# Our own pictures and the hero video. The names are not hashed, so rename a file when replacing it.
+/house/*
+  Cache-Control: public, max-age=2592000
+/hero.mp4
+  Cache-Control: public, max-age=2592000
 
 # The dashboard needs blob: images (previews before upload) and the API on workers.dev.
 # If the API moves to a custom domain, add it to connect-src here.

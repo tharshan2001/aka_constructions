@@ -4,49 +4,48 @@ import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icons";
 import { useSite } from "@/components/site/SiteProvider";
 import { useContent } from "@/components/site/ContentProvider";
+import { useHeroVideo } from "@/hooks/use-hero-video";
+import { withBase } from "@/lib/asset";
+import { imageSet } from "@/lib/image-set";
 
 export function Hero() {
   const { settings } = useContent();
   const videoRef = useRef<HTMLVideoElement>(null);
   const { openQuote } = useSite();
+  const showVideo = useHeroVideo();
 
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.play().catch(() => {});
-  }, []);
+    videoRef.current?.play().catch(() => {});
+  }, [showVideo]);
 
   return (
     <section
       id="home"
       className="relative flex min-h-[540px] w-full items-center overflow-hidden bg-charcoal-deep lg:min-h-[600px]"
     >
-      <div className="hero-fallback-bg" aria-hidden="true" />
-      <video
-        ref={videoRef}
-        className="hero-bg-media"
-        autoPlay
-        loop
-        muted
-        playsInline
-        preload="metadata"
-        onCanPlay={(event) => {
-          event.currentTarget.play().catch(() => {});
-        }}
-        poster={settings.hero.poster}
-        onError={(event) => {
-          event.currentTarget.style.display = "none";
-        }}
-      >
-        <source
-          src="https://videos.pexels.com/video-files/2835998/2835998-hd_1920_1080_24fps.mp4"
-          type="video/mp4"
+      {/* The photo is the first thing people see, so it loads first. The video covers it once it can play. */}
+      <img
+        {...imageSet(settings.hero.poster, [640, 960, 1280, 1800])}
+        sizes="100vw"
+        alt=""
+        fetchPriority="high"
+        className="hero-bg-media hero-ken-burns"
+      />
+      {showVideo && (
+        <video
+          ref={videoRef}
+          className="hero-bg-media"
+          src={withBase("/hero.mp4")}
+          autoPlay
+          loop
+          muted
+          playsInline
+          aria-hidden="true"
+          onError={(event) => {
+            event.currentTarget.style.display = "none";
+          }}
         />
-        <source
-          src="https://assets.mixkit.co/videos/preview/mixkit-construction-site-with-cranes-at-sunset-4158-large.mp4"
-          type="video/mp4"
-        />
-      </video>
+      )}
       <div className="hero-overlay absolute inset-0" />
 
       <div className="relative z-[2] mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">

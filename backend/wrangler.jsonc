@@ -6,6 +6,9 @@
   // Needed by the MongoDB driver (node:net, node:tls). Harmless on newer dates.
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  // Cloudflare answers repeat requests for public content and photos without running the Worker. What may be stored is
+  // decided by Cache-Control in the code: anything that does not opt in is sent as no-store (see src/index.ts).
+  "cache": { "enabled": true },
   // Daily keep-alive so the free Atlas cluster is never idle (see docs/backend-plan.md R3).
   "triggers": { "crons": ["0 3 * * *"] },
   // The public site and the dashboard both call this Worker on its workers.dev address.

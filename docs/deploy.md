@@ -108,7 +108,7 @@ Where to read next: `docs/admin-login.md` (sign-in), `docs/dashboard-guide.md` (
 - **Secrets stay secret:** Worker secrets are pushed from GitHub secrets at deploy time; they are not
   in the repo, wrangler config, or logs.
 - **Browser protections:** `public/_headers` sets a strict Content-Security-Policy, HSTS, no framing,
-  no MIME sniffing, a locked-down Permissions-Policy, and long caching for hashed assets. `/admin/*`
+  no MIME sniffing, a locked-down Permissions-Policy, and long caching for hashed assets. `/manage*`
   gets its own policy and is `noindex` and `no-store`.
 - **Dashboard sign-in:** email and password, checked by the Worker (PBKDF2 hashes only, 12-hour signed session
   token, failed attempts rate-limited). Every admin call re-checks the token and that the editor is still on the

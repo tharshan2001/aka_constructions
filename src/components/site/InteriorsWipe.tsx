@@ -95,6 +95,7 @@ export function InteriorsWipe() {
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
+            loading="lazy"
             src={photo(room, "day")}
             alt={`${room} in daylight`}
             draggable={false}
@@ -107,6 +108,7 @@ export function InteriorsWipe() {
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              loading="lazy"
               src={photo(room, "eve")}
               alt={`${room} in evening light`}
               draggable={false}
