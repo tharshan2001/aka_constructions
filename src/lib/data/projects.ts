@@ -14,6 +14,17 @@ export type Project = {
   image: string;
   description: string;
   gallery: string[];
+  /** Optional detail for the project page. Empty means the section is not shown. */
+  overview?: string;
+  client?: string;
+  contractType?: string;
+  teamSize?: string;
+  scope?: string[];
+  challenge?: string;
+  result?: string;
+  quote?: string;
+  quoteBy?: string;
+  milestones?: { title: string; date?: string; detail?: string }[];
 };
 
 type RawProject = Omit<Project, "slug" | "gallery"> & { gallery?: string[] };

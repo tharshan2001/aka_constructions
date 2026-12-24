@@ -12,7 +12,7 @@ site owner has added to the repository. Not working? Ask the owner to check your
 ## What you can change
 | Menu | What it controls |
 |---|---|
-| **Site Content → Projects** | Project cards and each project's own page (photo, facts, description, gallery) |
+| **Site Content → Projects** | Project cards and each project's own page (photo, facts, description, overview, scope of work, challenge and result, build timeline, client quote, gallery) |
 | **Site Content → Services / Testimonials / Stats Strip / Process Steps** | Those sections of the home page |
 | **Page Text & Settings → Settings** | Company address, phone, email, hours, search-engine title, Hero / About / banner text, contact form, footer text and social links, Google reviews (see [google-reviews.md](google-reviews.md)) |
 

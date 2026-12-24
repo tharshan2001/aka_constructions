@@ -16,7 +16,7 @@ import { Pager } from "./Pager";
 type Errors = Record<string, string>;
 type Props = { quietLabel?: boolean; schema: JsonSchema; value: unknown; onChange: (next: unknown) => void; path: string; label: string; errors: Errors };
 
-const LONG_TEXT = /description|body|quote|blurb|message/i;
+const LONG_TEXT = /description|body|quote|blurb|message|overview|challenge|result|detail/i;
 
 /** "headingLine1" -> "Heading line 1" */
 export function humanize(key: string) {
@@ -190,7 +190,7 @@ function ObjectField({ schema, value, onChange, path, label, errors }: Props) {
 
 /** What one list entry is called to an editor, where the plain plural-trimming guess would be wrong. */
 const LIST_PAGE_SIZE = 10;
-const ITEM_NAMES: Record<string, string> = { gallery: "photo", photos: "photo", faqs: "question", steps: "step" };
+const ITEM_NAMES: Record<string, string> = { gallery: "photo", photos: "photo", scope: "item", milestones: "milestone", faqs: "question", steps: "step" };
 
 function ArrayField({ schema, value, onChange, path, label, errors }: Props) {
   const items = Array.isArray(value) ? value : [];

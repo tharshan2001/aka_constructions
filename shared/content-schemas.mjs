@@ -16,6 +16,17 @@ export const contentSchemas = {
       title: str, category: str, location: str, area: str, timeline: str, year: str,
       image: url, description: str,
       gallery: z.array(url).optional(),
+      // Optional detail for the project's own page. Anything left empty is simply not shown.
+      overview: z.string().optional(),
+      client: z.string().optional(),
+      contractType: z.string().optional(),
+      teamSize: z.string().optional(),
+      scope: z.array(str).optional(),
+      challenge: z.string().optional(),
+      result: z.string().optional(),
+      quote: z.string().optional(),
+      quoteBy: z.string().optional(),
+      milestones: z.array(z.object({ title: str, date: z.string().optional(), detail: z.string().optional() })).optional(),
     }),
   ).refine((v) => new Set(v.items.map((p) => p.id)).size === v.items.length, {
     message: "duplicate project id(s): every project needs a unique ID",

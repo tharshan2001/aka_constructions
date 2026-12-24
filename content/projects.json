@@ -9,7 +9,41 @@
       "timeline": "18 Months",
       "year": "2024",
       "image": "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=900&q=80",
-      "description": "A flagship Grade-A commercial tower featuring high-performance double-glazed curtain walls, smart building automation, and sustainable energy management systems engineered for modern enterprises."
+      "description": "A flagship Grade-A commercial tower featuring high-performance double-glazed curtain walls, smart building automation, and sustainable energy management systems engineered for modern enterprises.",
+      "overview": "Summit Corporate Hub is a Grade-A office tower planned around a simple promise: more daylight, lower running costs and floors that adapt as tenants change. We delivered the full building, from deep foundations to the final fit-out handover, working to a fixed programme alongside the client's design team.",
+      "contractType": "Design and build",
+      "teamSize": "120 on site at peak",
+      "scope": [
+        "Deep piled foundations and basement",
+        "Reinforced concrete core and post-tensioned slabs",
+        "Double-glazed curtain wall facade",
+        "MEP services and building automation",
+        "Landscaped podium and parking"
+      ],
+      "challenge": "A tight city-centre site left almost no room for storage or crane movements, and the programme could not slip because anchor tenants were waiting.",
+      "result": "Handed over on schedule with deliveries sequenced by the hour, a sealed facade ahead of the services fit-out, and a building automation system commissioned before tenants arrived.",
+      "milestones": [
+        {
+          "title": "Site mobilisation",
+          "date": "Month 1"
+        },
+        {
+          "title": "Foundations complete",
+          "date": "Month 4"
+        },
+        {
+          "title": "Structure topped out",
+          "date": "Month 11"
+        },
+        {
+          "title": "Facade sealed",
+          "date": "Month 14"
+        },
+        {
+          "title": "Handover",
+          "date": "Month 18"
+        }
+      ]
     },
     {
       "id": 2,
@@ -20,7 +54,37 @@
       "timeline": "14 Months",
       "year": "2024",
       "image": "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=900&q=80",
-      "description": "An exclusive gated community of contemporary luxury villas blending architectural concrete, natural stone, landscaped courtyards, and passive cooling design."
+      "description": "An exclusive gated community of contemporary luxury villas blending architectural concrete, natural stone, landscaped courtyards, and passive cooling design.",
+      "overview": "Horizon Heights is a gated community of contemporary villas where concrete, natural stone and shaded courtyards keep homes cool without leaning on air conditioning. We built every villa and the shared landscape as one continuous programme.",
+      "contractType": "Turnkey construction",
+      "teamSize": "80 on site at peak",
+      "scope": [
+        "Site grading and drainage",
+        "Villa structures in architectural concrete",
+        "Stone cladding and joinery",
+        "Courtyards, pools and landscaping",
+        "Internal roads and street lighting"
+      ],
+      "challenge": "Every villa had to feel individual while sharing one set of details, so quality and finish needed to stay consistent across the whole community.",
+      "result": "Villas were released in phases so early owners could move in while building continued, with a single finishing team keeping the standard even from first house to last.",
+      "milestones": [
+        {
+          "title": "Site works",
+          "date": "Month 1"
+        },
+        {
+          "title": "First villa shells",
+          "date": "Month 5"
+        },
+        {
+          "title": "Landscaping begins",
+          "date": "Month 10"
+        },
+        {
+          "title": "Handover",
+          "date": "Month 14"
+        }
+      ]
     },
     {
       "id": 3,
@@ -31,7 +95,37 @@
       "timeline": "11 Months",
       "year": "2023",
       "image": "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=900&q=80",
-      "description": "Large-scale automated warehousing and logistics hub built with pre-engineered steel structures, heavy-duty industrial flooring, solar-ready roofs, and 36 loading bays."
+      "description": "Large-scale automated warehousing and logistics hub built with pre-engineered steel structures, heavy-duty industrial flooring, solar-ready roofs, and 36 loading bays.",
+      "overview": "Alpha Logistics Park is a large automated warehousing hub built on a pre-engineered steel frame, designed for fast loading, high racking and room to expand. The programme was driven by one fixed date: the operator's first peak season.",
+      "contractType": "Design and build",
+      "teamSize": "150 on site at peak",
+      "scope": [
+        "Bulk earthworks and heavy-duty slab",
+        "Pre-engineered steel structure",
+        "Insulated roof and wall cladding",
+        "Dock levellers and loading bays",
+        "Fire protection and external works"
+      ],
+      "challenge": "A very large floor slab had to meet strict flatness limits for automated racking, and the steel erection needed to run in parallel with the slab pours.",
+      "result": "The shed was completed ahead of the operator's peak season, with floor flatness checked bay by bay before racking went in.",
+      "milestones": [
+        {
+          "title": "Earthworks",
+          "date": "Month 1"
+        },
+        {
+          "title": "Steel erection starts",
+          "date": "Month 3"
+        },
+        {
+          "title": "Roof and cladding",
+          "date": "Month 7"
+        },
+        {
+          "title": "Handover",
+          "date": "Month 11"
+        }
+      ]
     },
     {
       "id": 4,
@@ -42,7 +136,37 @@
       "timeline": "22 Months",
       "year": "2024",
       "image": "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=900&q=80",
-      "description": "A landmark mixed-use urban development combining retail promenades, executive office suites, and sky residences with striking illuminated architectural facades."
+      "description": "A landmark mixed-use urban development combining retail promenades, executive office suites, and sky residences with striking illuminated architectural facades.",
+      "overview": "The Grand Boulevard brings retail, offices and apartments together on one block, with a public street at its centre. We delivered all three uses under a single programme so shared services and the central plaza were built once and built well.",
+      "contractType": "General contracting",
+      "teamSize": "140 on site at peak",
+      "scope": [
+        "Podium and basement structure",
+        "Retail shells and shopfronts",
+        "Office floors and apartment towers",
+        "Central plaza and public realm",
+        "Shared MEP plant and parking"
+      ],
+      "challenge": "Retail, offices and homes have different fit-out needs and different opening dates, so work had to be sequenced without the three uses disturbing each other.",
+      "result": "Retail opened first while upper floors were still under construction, then offices and apartments followed in turn without a stoppage.",
+      "milestones": [
+        {
+          "title": "Basement and podium",
+          "date": "Month 1"
+        },
+        {
+          "title": "Towers structure",
+          "date": "Month 9"
+        },
+        {
+          "title": "Retail opens",
+          "date": "Month 16"
+        },
+        {
+          "title": "Handover",
+          "date": "Month 22"
+        }
+      ]
     }
   ]
 }
