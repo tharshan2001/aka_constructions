@@ -3,21 +3,16 @@
 import { useRef } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
-import { useSite } from "@/components/site/SiteProvider";
 import { useContent } from "@/components/site/ContentProvider";
 import { imageSet } from "@/lib/image-set";
 import { useParallax } from "@/hooks/use-parallax";
-import { projects as builtProjects } from "@/lib/data/projects";
-
-/** Projects that have their own page. A project added in the dashboard after the last build has none yet, so it opens the pop-up instead. */
-const PAGE_SLUGS = new Set(builtProjects.map((item) => item.slug));
+import { ProjectLink } from "@/components/site/ProjectLink";
 
 /** How far each card drifts per pixel of scroll. Mixed signs and sizes so neighbours move against each other. */
 const SPEEDS = [0.06, -0.08, 0.05, -0.06];
 
 export function Projects() {
   const { projects } = useContent();
-  const { openProject } = useSite();
   const grid = useRef<HTMLDivElement>(null);
   useParallax(grid);
 
@@ -62,10 +57,7 @@ export function Projects() {
               data-speed={SPEEDS[index % SPEEDS.length]}
               className={index % 2 === 1 ? "md:mt-20" : undefined}
             >
-              <Wrapper
-                project={project}
-                onOpen={() => openProject(project)}
-              >
+              <ProjectLink project={project} className="group block w-full text-left">
                 <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-charcoal-border bg-charcoal-deep transition-colors duration-300 group-hover:border-brand/70">
                   <img
                     loading="lazy"
@@ -94,30 +86,11 @@ export function Projects() {
                     View →
                   </span>
                 </div>
-              </Wrapper>
+              </ProjectLink>
             </div>
           ))}
         </div>
       </div>
     </section>
-  );
-}
-
-type Item = ReturnType<typeof useContent>["projects"][number];
-
-/** A link to the project's page when it has one, otherwise a button that opens the pop-up. */
-function Wrapper({ project, onOpen, children }: { project: Item; onOpen: () => void; children: React.ReactNode }) {
-  const cls = "group block w-full text-left";
-  if (project.slug && PAGE_SLUGS.has(project.slug)) {
-    return (
-      <Link href={`/projects/${project.slug}/`} className={cls}>
-        {children}
-      </Link>
-    );
-  }
-  return (
-    <button type="button" onClick={onOpen} className={cls}>
-      {children}
-    </button>
   );
 }
