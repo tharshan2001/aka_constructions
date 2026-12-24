@@ -23,15 +23,17 @@ export function Logo({ compact = false, showTagline = false, animate = false }: 
         src={withBase("/logo-mark.png")}
         alt=""
         aria-hidden="true"
-        className={compact ? "h-9 w-auto" : "h-11 w-auto"}
+        className={`${animate ? "aka-mark " : ""}${compact ? "h-9 w-auto" : "h-11 w-auto"}`}
       />
       <span className="leading-none">
         <span className={`block font-display font-extrabold tracking-tight text-white ${compact ? "text-2xl" : "text-[28px]"}`}>
           {animate ? (
             <span aria-label={first}>
               {[...first].map((letter, index) => (
-                <span key={index} aria-hidden="true" className="aka-letter" style={{ animationDelay: `${150 + index * 140}ms` }}>
-                  {letter}
+                <span key={index} aria-hidden="true" className="aka-mask">
+                  <span className="aka-letter" style={{ animationDelay: `${200 + index * 110}ms` }}>
+                    {letter}
+                  </span>
                 </span>
               ))}
             </span>
@@ -43,7 +45,7 @@ export function Logo({ compact = false, showTagline = false, animate = false }: 
           <span
             className={`${animate ? "aka-rule " : ""}mt-1 block border-t-2 border-brand pt-1 font-display font-bold uppercase tracking-[0.14em] text-white ${compact ? "text-[8px]" : "text-[9px]"}`}
           >
-            {second}
+            {animate ? <span className="aka-sub">{second}</span> : second}
           </span>
         )}
         {showTagline && (
