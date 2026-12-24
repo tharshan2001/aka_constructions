@@ -58,7 +58,7 @@ jobs:
           NEXT_PUBLIC_API_URL: ${{ vars.API_URL || 'https://aka-api.broken-darkness-5424.workers.dev' }}
           CONTENT_REQUIRE_DB: "true"
       - name: Deploy ./out
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
