@@ -20,10 +20,10 @@ export function Logo({ compact = false, showTagline = false, animate = false }: 
   return (
     <span className="flex shrink-0 items-center gap-2.5">
       <img
-        src={withBase("/logo-mark.png")}
+        src={withBase("/logo-mark-arc.png")}
         alt=""
         aria-hidden="true"
-        className={`${animate ? "aka-mark " : ""}${compact ? "h-9 w-auto" : "h-11 w-auto"}`}
+        className={`${animate ? "aka-mark " : ""}${compact ? "h-10 w-auto" : "h-12 w-auto"}`}
       />
       <span className="leading-none">
         <span className={`block font-display font-extrabold tracking-tight text-white ${compact ? "text-2xl" : "text-[28px]"}`}>
@@ -48,8 +48,8 @@ export function Logo({ compact = false, showTagline = false, animate = false }: 
             {animate ? <span className="aka-sub">{second}</span> : second}
           </span>
         )}
-        {showTagline && (
-          <span className="mt-1 block text-[8px] uppercase tracking-[0.3em] text-slate-400">
+        {(showTagline || animate) && (
+          <span className={`${animate ? "aka-tag " : ""}mt-1.5 block text-[8px] uppercase tracking-[0.3em] text-slate-300`}>
             {settings.company.tagline}
           </span>
         )}
