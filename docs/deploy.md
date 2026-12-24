@@ -45,10 +45,10 @@ See `backend/README.md` (spike section) for the two database users and the netwo
 ### 3b. Dashboard, publishing and the content bridge (needed for /manage)
 Editors save content in MongoDB; every site build copies it into `content/*.json` first
 (`scripts/pull-content.mjs`). Set these once:
-1. **Read-only DB user.** In Atlas create `site_build` with read-only access to `aka.content`. Add its
-   connection string as the GitHub secret `CONTENT_MONGODB_URI`. When this secret exists, the production
-   deploy FAILS if the database cannot be read or the saved content is invalid, so the live site stays on its
-   last good version. Without it, builds use the committed `content/*.json`. Pull requests never get it.
+1. **Nothing to set up for builds.** Each production build reads the saved content from the public
+   `GET /api/content` on the Worker. If that fails or the content is invalid, the deploy FAILS and the live site
+   stays on its last good version. Pull requests build from the committed `content/*.json`. (Optional: a
+   read-only Atlas user in the GitHub secret `CONTENT_MONGODB_URI` is used instead of the API.)
 2. **Dashboard login.** Follow `docs/admin-login.md`: two Worker secrets, `ADMIN_USERS` (editors and their
    password hashes) and `ADMIN_SESSION_SECRET`. No third-party service or custom domain is needed; the
    dashboard and the API can stay on `pages.dev` and `workers.dev`.
@@ -58,9 +58,11 @@ Editors save content in MongoDB; every site build copies it into `content/*.json
    editors saved from `GET /api/content` on the Worker (cached for about 10 seconds), so a dashboard save is on
    the site within seconds with no rebuild and no GitHub token. The page finds the Worker through
    `forms.endpoint` in `content/settings.json`. If the Worker or database is unreachable, visitors simply see the
-   built copy. Things drawn at build time only change on the next site deployment: page titles and share
-   previews, the sitemap, and each project's own page (`/projects/...`). The old Publish button and its GitHub
-   token (`GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN`) are no longer used by the dashboard.
+   built copy. Page titles, share previews, business data for
+   Google, the sitemap and each project's own page are files, so a save also starts a site build and they follow
+   in about 3 minutes. That needs the Worker secrets `GITHUB_REPO` and `GITHUB_DISPATCH_TOKEN` (this repository,
+   Actions "write" only). Without them, `.github/workflows/refresh-content.yml` checks every hour and rebuilds if
+   needed. GitHub pauses scheduled jobs after 60 days without repository activity; re-enable it in the Actions tab.
 
 5. **Image uploads (nothing to set up).** Photos are stored in the database (the `media` collection) and
    served by the Worker at `GET /api/media/<name>`, so a photo is live the moment it is uploaded and no GitHub
@@ -87,10 +89,12 @@ Worker)**. Then set `forms.endpoint` in `content/settings.json` to
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub secrets | Deploying the site and the Worker |
 | `MONGODB_URI` | GitHub secret, pushed to the Worker | The API's database user (`site_api`) |
 | `IP_SALT` | GitHub secret, pushed to the Worker | Hashing visitor IPs (never stored raw) |
-| `CONTENT_MONGODB_URI` | GitHub secret | Build-time read-only database user (`site_build`) |
+| `CONTENT_API_URL` | set by `deploy-site.yml` | Where builds read the saved content |
+| `CONTENT_MONGODB_URI` | GitHub secret (optional) | Build-time read-only database user, instead of the API |
 | `CONTENT_REQUIRE_DB` | set by `deploy-site.yml` | Makes production builds fail rather than fall back to committed content |
 | `ADMIN_USERS`, `ADMIN_SESSION_SECRET` | Worker secrets | Dashboard sign-in (`docs/admin-login.md`) |
-| `GITHUB_REPO` | Worker secret (optional) | Repository for nightly backups |
+| `GITHUB_REPO` | Worker secret (optional) | Repository for rebuilds after a save, and nightly backups |
+| `GITHUB_DISPATCH_TOKEN` | Worker secret (optional) | Starts a site build after a save (token: Actions write) |
 | `GITHUB_MEDIA_TOKEN` | Worker secret (optional) | Nightly backups only (token: Contents read/write). Images no longer need it |
 | `GITHUB_WORKFLOW`, `GITHUB_REF` | Worker vars (optional) | Workflow file (default `deploy-site.yml`) and branch (default `main`) |
 | `TURNSTILE_SECRET` | Worker secret (optional) | CAPTCHA check on the quote form |

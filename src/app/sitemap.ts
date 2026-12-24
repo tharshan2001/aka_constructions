@@ -1,13 +1,21 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { MetadataRoute } from "next";
 import { projects } from "@/lib/data/projects";
 import { SITE_URL } from "@/lib/site-url";
 
 export const dynamic = "force-static";
 
-/** Every public page, so search engines find the project pages as well as the home page. */
+/** When an editor last saved something. Written by scripts/pull-content.mjs; missing in local builds. */
+function lastSaved(): string | undefined {
+  const file = join(process.cwd(), "public", "content-version.json");
+  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { updatedAt?: string }).updatedAt : undefined;
+}
+
+/** Every public page, so search engines find the project pages as well as the home page. Follows the dashboard. */
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
-    { url: `${SITE_URL}/`, changeFrequency: "monthly", priority: 1 },
+    { url: `${SITE_URL}/`, lastModified: lastSaved(), changeFrequency: "monthly", priority: 1 },
     ...projects.map((project) => ({ url: `${SITE_URL}/projects/${project.slug}/`, changeFrequency: "yearly" as const, priority: 0.6 })),
   ];
 }

@@ -1,6 +1,6 @@
-import { BarChart3, Building2, Contact, Info, ListChecks, Mail, Megaphone, MessageSquareQuote, PanelTop, Search, Star, Wrench, type LucideIcon } from "lucide-react";
+import { BarChart3, Building2, CircleHelp, Contact, Info, ListChecks, Mail, Megaphone, MessageSquareQuote, PanelTop, Search, Star, Wrench, type LucideIcon } from "lucide-react";
 
-export type Section = "settings" | "services" | "projects" | "stats" | "process" | "testimonials";
+export type Section = "settings" | "services" | "projects" | "stats" | "process" | "testimonials" | "faq";
 
 export const SECTIONS: { name: Section; title: string; description: string; icon: LucideIcon }[] = [
   { name: "services", title: "Services", description: "The services shown on the homepage.", icon: Wrench },
@@ -8,6 +8,7 @@ export const SECTIONS: { name: Section; title: string; description: string; icon
   { name: "stats", title: "Statistics", description: "The headline numbers: years of experience, projects delivered and so on.", icon: BarChart3 },
   { name: "process", title: "Our process", description: "The steps from first conversation to handover.", icon: ListChecks },
   { name: "testimonials", title: "Testimonials", description: "What clients say about working with you.", icon: MessageSquareQuote },
+  { name: "faq", title: "Questions & answers", description: "Common questions on the homepage. Google and AI assistants read these too.", icon: CircleHelp },
 ];
 
 /** One saved document (`settings`) is edited as several small pages, each showing only some of its top-level fields. */

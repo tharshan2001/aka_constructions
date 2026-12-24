@@ -17,8 +17,8 @@ If you see "You are not signed in, or your email is not on the editors list", as
 - Requests are deleted automatically after 12 months. Download first if you want to keep them.
 
 ### 2. Change the website text (Website content)
-Pick a page in the sidebar. **Company & pages** is split into small pages: Company details, Homepage banner, About us, Call to action, Search listing, Google reviews and Contact form. Below them are Services, Projects, Statistics, Our process and Testimonials. Google reviews are copied in by hand; see [google-reviews.md](google-reviews.md). Each settings page shows only its own fields; saving one never touches the others.
-- Edit, then **Save** (or press Ctrl/Cmd + S). Saving does **not** change the live website.
+Pick a page in the sidebar. **Company & pages** is split into small pages: Company details, Homepage banner, About us, Call to action, Search listing, Google reviews and Contact form. Below them are Services, Projects, Statistics, Our process, Testimonials and Questions & answers. Google reviews are copied in by hand; see [google-reviews.md](google-reviews.md). Each settings page shows only its own fields; saving one never touches the others.
+- Edit, then **Save** (or press Ctrl/Cmd + S). The change is on the website within seconds.
 - **Discard** throws away unsaved edits. **History** lists earlier saved versions; restoring one is saved as a
   new version, so you can undo it.
 - For lists (projects, services...) use the arrows to reorder, **Add** for a new entry and the red bin to
@@ -41,8 +41,10 @@ Pick a page in the sidebar. **Company & pages** is split into small pages: Compa
 - There is no Publish step. When you press **Save**, the change is on the website within a few seconds. Refresh
   the website to see it (a visitor who loaded the page a moment ago sees it on their next visit or refresh).
 - The text is checked when you save, so a bad edit is refused with a message and never reaches the site.
-- Search-result titles and the preview shown when someone shares a link are fixed when the site is deployed, so
-  they change on the next deployment, not at once.
+- Search titles and descriptions, share previews, each project's own page and the list of pages for Google update by
+  themselves about 3 minutes later. Google then needs days or weeks to show the new text in its results.
+- Renaming a project changes its web address, and the old address stops working. Avoid it once a link has been shared.
+- Keep the name, address, phone and hours the same here and on your Google Business Profile.
 
 ## Backups
 Every night the content is copied into the project history, and **Back up now** on the Overview page runs one

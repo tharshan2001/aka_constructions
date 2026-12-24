@@ -16,7 +16,7 @@ import { Pager } from "./Pager";
 type Errors = Record<string, string>;
 type Props = { quietLabel?: boolean; schema: JsonSchema; value: unknown; onChange: (next: unknown) => void; path: string; label: string; errors: Errors };
 
-const LONG_TEXT = /description|body|quote|blurb|message/i;
+const LONG_TEXT = /description|body|quote|blurb|message|answer/i;
 
 /** "headingLine1" -> "Heading line 1" */
 export function humanize(key: string) {
@@ -143,7 +143,7 @@ function EnumField({ schema, value, onChange, path, label, errors }: Props) {
   );
 }
 
-const WIDE_KEYS = /image|avatar|poster|url|link|endpoint|email|name$|title$/i;
+const WIDE_KEYS = /image|avatar|poster|url|link|endpoint|email|name$|title$|question/i;
 
 /** Short fields share a row; long text, links, nested groups and lists take the full width. */
 function wide(key: string, schema: JsonSchema) {
@@ -190,7 +190,7 @@ function ObjectField({ schema, value, onChange, path, label, errors }: Props) {
 
 /** What one list entry is called to an editor, where the plain plural-trimming guess would be wrong. */
 const LIST_PAGE_SIZE = 10;
-const ITEM_NAMES: Record<string, string> = { gallery: "photo", photos: "photo", faqs: "question", steps: "step" };
+const ITEM_NAMES: Record<string, string> = { faq: "question", gallery: "photo", photos: "photo", faqs: "question", steps: "step" };
 
 function ArrayField({ schema, value, onChange, path, label, errors }: Props) {
   const items = Array.isArray(value) ? value : [];
@@ -279,7 +279,7 @@ function ArrayField({ schema, value, onChange, path, label, errors }: Props) {
   );
 }
 
-const SUMMARY_KEYS = ["title", "name", "label", "quote"];
+const SUMMARY_KEYS = ["title", "name", "label", "question", "quote"];
 
 /** A one-line name for a list entry, so a collapsed card still says what it is. */
 function summary(item: unknown): string {

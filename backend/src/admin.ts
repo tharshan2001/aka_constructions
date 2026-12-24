@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { contentSchemas } from "../../shared/content-schemas.mjs";
 import projects from "../../content/projects.json";
@@ -6,6 +6,7 @@ import services from "../../content/services.json";
 import testimonials from "../../content/testimonials.json";
 import stats from "../../content/stats.json";
 import process_ from "../../content/process.json";
+import faq from "../../content/faq.json";
 import settings from "../../content/settings.json";
 import { authenticate, checkPassword, createSession } from "./admin-auth";
 import { readBackupStatus, runBackup } from "./backup";
@@ -19,7 +20,7 @@ import { ConflictError, createStore, type Lead, type Store } from "./store";
 type Vars = { email: string; store: Store };
 
 /** Committed JSON is the seed and the offline fallback: used until an editor saves a name for the first time. */
-const SEED: Record<string, unknown> = { projects, services, testimonials, stats, process: process_, settings };
+const SEED: Record<string, unknown> = { projects, services, testimonials, stats, process: process_, faq, settings };
 const NAMES = Object.keys(contentSchemas);
 const LEAD_STATUSES: Lead["status"][] = ["new", "contacted", "closed"];
 const PUBLISH_COOLDOWN_MS = 5 * 60 * 1000;
@@ -155,6 +156,7 @@ admin.put("/content/:name", async (c) => {
   try {
     const doc = await c.get("store").putContent(name, checked.data, c.get("email"), expected);
     await purgePublicContent(c);
+    rebuildInBackground(c);
     return c.json({ ok: true, updatedAt: doc.updatedAt, updatedBy: doc.updatedBy });
   } catch (error) {
     if (error instanceof ConflictError) return c.json({ ok: false, error: "conflict", message: error.message }, 409);
@@ -188,6 +190,7 @@ admin.post("/content/:name/restore", async (c) => {
   try {
     const doc = await store.putContent(name, checked.data, c.get("email"), expected);
     await purgePublicContent(c);
+    rebuildInBackground(c);
     return c.json({ ok: true, updatedAt: doc.updatedAt });
   } catch (error) {
     if (error instanceof ConflictError) return c.json({ ok: false, error: "conflict", message: error.message }, 409);
@@ -244,7 +247,23 @@ async function triggerBuild(env: Env): Promise<boolean | null> {
   return null; // not configured
 }
 
-/** Publish rebuilds the site from the saved content. Saves never rebuild; one build per cooldown (R11). */
+/**
+ * Visitors see a save within seconds from the live content. Page titles, project pages and the sitemap are files, so a
+ * save also starts a site build. GitHub runs one at a time and keeps only the newest one waiting, so several quick saves
+ * cost at most two builds. A failure never affects the save: the hourly refresh job catches up.
+ */
+function rebuildInBackground(c: Context<{ Bindings: Env; Variables: Vars }>) {
+  const build = triggerBuild(c.env).then((started) => {
+    if (started === false) console.error("site rebuild was not started: check GITHUB_REPO and GITHUB_DISPATCH_TOKEN");
+  });
+  try {
+    c.executionCtx.waitUntil(build);
+  } catch {
+    // No ExecutionContext (tests): the request is already on its way.
+  }
+}
+
+/** Rebuilds the site by hand, at most once per cooldown (R11). */
 admin.post("/publish", async (c) => {
   if (!(c.env.GITHUB_REPO && c.env.GITHUB_DISPATCH_TOKEN) && !c.env.DEPLOY_HOOK_URL) {
     return c.json({ ok: false, error: "publish_not_configured" }, 501);

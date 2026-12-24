@@ -3,6 +3,7 @@ import { BuildStages } from "@/components/site/BuildStages";
 import { InteriorsWipe } from "@/components/site/InteriorsWipe";
 import { About } from "@/components/site/About";
 import { CtaBanner } from "@/components/site/CtaBanner";
+import { Faq } from "@/components/site/Faq";
 import { GoogleReviews } from "@/components/site/GoogleReviews";
 import { Footer } from "@/components/site/Footer";
 import { Header } from "@/components/site/Header";
@@ -15,6 +16,8 @@ import { ContentProvider } from "@/components/site/ContentProvider";
 import { SiteProvider } from "@/components/site/SiteProvider";
 import { StatsStrip } from "@/components/site/StatsStrip";
 import { Testimonials } from "@/components/site/Testimonials";
+import { faq } from "@/lib/data/faq";
+import { faqJsonLd, jsonLdHtml } from "@/lib/seo";
 
 // The pinned 3D build sequence and the "How a build unfolds" timelapse are hidden for now. Their code is kept;
 // set this to true to show both again.
@@ -27,6 +30,7 @@ export default function Home() {
   if (MAINTENANCE_MODE) return <Maintenance />;
   return (
     <div className="site-root min-h-screen bg-white">
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(faqJsonLd(faq))} />
       <ContentProvider>
         <SiteProvider>
           <Header />
@@ -42,6 +46,7 @@ export default function Home() {
             <Process />
             <Testimonials />
             <GoogleReviews />
+            <Faq />
             <CtaBanner />
           </main>
           <Footer />

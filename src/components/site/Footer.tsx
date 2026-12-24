@@ -132,6 +132,16 @@ export function Footer({ base = "" }: { base?: string }) {
                       {line}
                     </span>
                   ))}
+                  {settings.googleReviews.profileUrl && (
+                    <a
+                      href={settings.googleReviews.profileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block min-h-[24px] py-1 font-semibold text-brand hover:underline"
+                    >
+                      View on Google Maps
+                    </a>
+                  )}
                 </span>
               </li>
               <li className="flex items-center gap-2.5">

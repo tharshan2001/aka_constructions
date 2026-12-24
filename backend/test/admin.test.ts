@@ -177,7 +177,7 @@ describe("admin content", () => {
   });
   it("lists names with their source", async () => {
     const items = (await (await call("/content")).json()).items;
-    expect(items.map((i: { name: string }) => i.name).sort()).toEqual(["process", "projects", "services", "settings", "stats", "testimonials"]);
+    expect(items.map((i: { name: string }) => i.name).sort()).toEqual(["faq", "process", "projects", "services", "settings", "stats", "testimonials"]);
   });
 });
 
@@ -271,5 +271,22 @@ describe("publish", () => {
     expect(second.status).toBe(429);
     expect((await second.json()).retryAfterSeconds).toBeGreaterThan(0);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it("a save starts a site build, and a failed start never fails the save", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+    const data = { items: [{ target: 5, label: "Homes", icon: "building" }] };
+    const save = (expectedUpdatedAt: string | null) =>
+      call("/content/stats", { method: "PUT", env: gh, body: JSON.stringify({ data, expectedUpdatedAt }) });
+    const first = await save(null);
+    expect(first.status).toBe(200);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("GitHub is down"); }));
+    expect((await save((await first.json()).updatedAt)).status).toBe(200);
+  });
+  it("a rejected save starts no build", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+    const res = await call("/content/stats", { method: "PUT", env: gh, body: JSON.stringify({ data: { items: [] }, expectedUpdatedAt: null }) });
+    expect(res.status).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
