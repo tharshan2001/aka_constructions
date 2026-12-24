@@ -20,6 +20,9 @@ import { Testimonials } from "@/components/site/Testimonials";
 // set this to true to show both again.
 const SHOW_BUILD_SECTIONS = false;
 
+// The interiors / fit-out before-and-after section is hidden for now. Its code is kept; set to true to show it again.
+const SHOW_INTERIORS = false;
+
 // Set to true to replace the whole home page with a "back soon" notice; set it back to false to go live again.
 const MAINTENANCE_MODE = false;
 
@@ -36,7 +39,7 @@ export default function Home() {
             {SHOW_BUILD_SECTIONS && <BuildStages />}
             <Services />
             <Projects />
-            <InteriorsWipe />
+            {SHOW_INTERIORS && <InteriorsWipe />}
             {SHOW_BUILD_SECTIONS && <LazyHouseTimelapse />}
             <About />
             <Process />
