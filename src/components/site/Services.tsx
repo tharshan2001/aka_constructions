@@ -21,8 +21,8 @@ export function Services() {
               <span className="text-brand-ink">You</span>
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-slate-600 sm:text-base">
-              From concept to completion, we provide end-to-end construction
-              services tailored to your vision and built to last.
+              From our Colombo office, we provide end-to-end construction
+              services, from concept to completion, tailored to your vision and built to last.
             </p>
             <button
               type="button"
