@@ -26,7 +26,7 @@ reporting address (`cloudflareinsights.com`). If numbers never appear, open the 
 4. Data appears after a few days. Look at **Performance** for searches, clicks and average position.
 
 ### Custom domain
-The sitemap uses the repository variable `SITE_URL`. Until you set it, it uses `https://aka-construction.pages.dev`.
+The sitemap uses the repository variable `SITE_URL`. Until you set it, it uses `https://akabuilders.lk`.
 When the real domain is live: GitHub -> Settings -> Secrets and variables -> Actions -> **Variables** -> add `SITE_URL`
 (for example `https://www.akaconst.com`, no slash at the end), then redeploy.
 

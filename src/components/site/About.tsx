@@ -3,6 +3,7 @@
 import { Icon } from "@/components/icons";
 import type { IconName } from "@/components/icons";
 import { useContent } from "@/components/site/ContentProvider";
+import { imageSet } from "@/lib/image-set";
 
 const pillars: { lines: string[]; icon: IconName }[] = [
   { lines: ["Quality", "Construction"], icon: "check" },
@@ -22,7 +23,8 @@ export function About() {
               <img
                 loading="lazy"
                 decoding="async"
-                src={settings.about.image}
+                {...imageSet(settings.about.image)}
+                sizes="(min-width: 1024px) 600px, 100vw"
                 alt={settings.about.imageAlt}
                 className="h-[360px] w-full object-cover sm:h-[420px]"
               />

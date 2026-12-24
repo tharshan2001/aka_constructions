@@ -11,6 +11,7 @@ import { authenticate, checkPassword, createSession } from "./admin-auth";
 import { readBackupStatus, runBackup } from "./backup";
 import { media } from "./media";
 import { pageParams } from "./paging";
+import { purgePublicContent } from "./public-content";
 import type { Env } from "./env";
 import { allowedOrigin, hashIp } from "./spam";
 import { ConflictError, createStore, type Lead, type Store } from "./store";
@@ -153,6 +154,7 @@ admin.put("/content/:name", async (c) => {
   if (!checked.ok) return c.json({ ok: false, error: "invalid", errors: checked.errors }, 400);
   try {
     const doc = await c.get("store").putContent(name, checked.data, c.get("email"), expected);
+    await purgePublicContent(c);
     return c.json({ ok: true, updatedAt: doc.updatedAt, updatedBy: doc.updatedBy });
   } catch (error) {
     if (error instanceof ConflictError) return c.json({ ok: false, error: "conflict", message: error.message }, 409);
@@ -185,6 +187,7 @@ admin.post("/content/:name/restore", async (c) => {
   if (!checked.ok) return c.json({ ok: false, error: "invalid", errors: checked.errors }, 400);
   try {
     const doc = await store.putContent(name, checked.data, c.get("email"), expected);
+    await purgePublicContent(c);
     return c.json({ ok: true, updatedAt: doc.updatedAt });
   } catch (error) {
     if (error instanceof ConflictError) return c.json({ ok: false, error: "conflict", message: error.message }, 409);

@@ -56,6 +56,26 @@ describe("public content", () => {
     resetPublicContentCache();
     expect(Object.keys(((await (await get()).json()) as Json).content)).toEqual(["stats"]);
   });
+  it("shows a dashboard save at once and purges Cloudflare's copy", async () => {
+    await get(); // fills the cache with the empty answer
+    const purged: unknown[] = [];
+    const ctx = { waitUntil() {}, passThroughOnException() {}, props: {}, cache: { purge: async (o: unknown) => void purged.push(o) } };
+    const res = await app.request(
+      "/api/admin/content/stats",
+      { method: "PUT", headers: { origin: ORIGIN, "content-type": "application/json" }, body: JSON.stringify({ data: { items: [{ target: 9, label: "Homes", icon: "building" }] }, expectedUpdatedAt: null }) },
+      { ...ENV, ADMIN_DEV_EMAIL: "ed@aka.test" },
+      ctx as never,
+    );
+    expect(res.status).toBe(200);
+    expect(purged).toEqual([{ tags: ["content"] }]);
+    expect(((await (await get()).json()) as Json).content.stats.items[0].target).toBe(9);
+  });
+  it("never lets a private, failed or unknown answer be stored by a cache", async () => {
+    const editor = { ...ENV, ADMIN_DEV_EMAIL: "ed@aka.test" };
+    for (const [path, env] of [["/api/admin/leads", editor], ["/api/admin/content", editor], ["/api/admin/me", editor], ["/api/admin/export/leads", editor], ["/api/admin/leads", { ...ENV, ADMIN_DEV_EMAIL: "" }], ["/api/health", ENV], ["/api/nope", ENV], ["/api/media/nothing-00000000.png", ENV]] as const) {
+      expect((await app.request(path, { headers: { origin: ORIGIN } }, env)).headers.get("cache-control"), path).toBe("no-store");
+    }
+  });
   it("lets the website's own address read it from the browser, and no one else", async () => {
     expect((await get(ORIGIN)).headers.get("access-control-allow-origin")).toBe(ORIGIN);
     expect((await get("https://evil.test")).headers.get("access-control-allow-origin")).toBeNull();

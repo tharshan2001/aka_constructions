@@ -101,13 +101,7 @@
     object-position: center;
   }
 
-  .hero-fallback-bg {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    background:
-      linear-gradient(135deg, rgba(11, 17, 32, 0.72) 0%, rgba(17, 24, 39, 0.58) 50%, rgba(30, 41, 59, 0.72) 100%),
-      url("https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=1800&q=85") center / cover no-repeat;
+  .hero-ken-burns {
     animation: heroKenBurns 22s ease-in-out infinite alternate;
     transform-origin: center center;
   }

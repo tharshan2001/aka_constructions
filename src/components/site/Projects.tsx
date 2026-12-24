@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { Icon } from "@/components/icons";
 import { useSite } from "@/components/site/SiteProvider";
 import { useContent } from "@/components/site/ContentProvider";
+import { imageSet } from "@/lib/image-set";
 import { useParallax } from "@/hooks/use-parallax";
 
 /** How far each card drifts per pixel of scroll. Mixed signs and sizes so neighbours move against each other. */
@@ -66,7 +67,8 @@ export function Projects() {
                   <img
                     loading="lazy"
                     decoding="async"
-                    src={project.image}
+                    {...imageSet(project.image)}
+                    sizes="(min-width: 1280px) 600px, (min-width: 768px) 50vw, 100vw"
                     alt={project.title}
                     className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />

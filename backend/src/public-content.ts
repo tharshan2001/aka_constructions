@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { contentSchemas } from "../../shared/content-schemas.mjs";
 import type { Env } from "./env";
 import { createStore } from "./store";
@@ -23,9 +23,31 @@ export function resetPublicContentCache() {
   cached = null;
 }
 
+const CACHE_TAG = "content";
+
+// Browsers check back after 10 seconds. Cloudflare keeps the answer longer: a save purges it, and an old copy is still
+// served instantly while a new one is fetched, so visitors do not wait for the database.
+const HEADERS = {
+  "Content-Type": "application/json",
+  "Cache-Control": "public, max-age=10, stale-while-revalidate=60",
+  "Cloudflare-CDN-Cache-Control": "public, max-age=60, stale-while-revalidate=86400",
+  "Cache-Tag": CACHE_TAG,
+};
+
+type Purger = { cache?: { purge(options: { tags: string[] }): Promise<unknown> } };
+
+/** Call after content is saved, so the website shows it straight away. A failed purge only means a short delay. */
+export async function purgePublicContent(c: Context) {
+  resetPublicContentCache();
+  try {
+    await (c.executionCtx as unknown as Purger).cache?.purge({ tags: [CACHE_TAG] });
+  } catch {
+    // No ExecutionContext (tests) or the purge failed: the copy expires by itself.
+  }
+}
+
 publicContent.get("/", async (c) => {
-  const headers = { "Content-Type": "application/json", "Cache-Control": "public, max-age=10, stale-while-revalidate=60" };
-  if (cached && Date.now() - cached.at < TTL_MS) return new Response(cached.body, { headers });
+  if (cached && Date.now() - cached.at < TTL_MS) return new Response(cached.body, { headers: HEADERS });
 
   const store = createStore(c.env);
   try {
@@ -45,7 +67,7 @@ publicContent.get("/", async (c) => {
     );
     const body = JSON.stringify({ ok: true, updatedAt: updatedAt ? new Date(updatedAt).toISOString() : null, content });
     cached = { at: Date.now(), body };
-    return new Response(body, { headers });
+    return new Response(body, { headers: HEADERS });
   } catch (error) {
     console.error("public content failed", error instanceof Error ? error.message : error);
     // The site treats any failure as "keep the built content", so say so plainly and do not cache it.
