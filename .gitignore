@@ -42,3 +42,6 @@ next-env.d.ts
 
 # ui verification artifacts
 /ui-shots/
+
+# Written by each production build (scripts/pull-content.mjs)
+/public/content-version.json

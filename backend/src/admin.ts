@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { contentSchemas } from "../../shared/content-schemas.mjs";
 import projects from "../../content/projects.json";
@@ -155,6 +155,7 @@ admin.put("/content/:name", async (c) => {
   try {
     const doc = await c.get("store").putContent(name, checked.data, c.get("email"), expected);
     await purgePublicContent(c);
+    rebuildInBackground(c);
     return c.json({ ok: true, updatedAt: doc.updatedAt, updatedBy: doc.updatedBy });
   } catch (error) {
     if (error instanceof ConflictError) return c.json({ ok: false, error: "conflict", message: error.message }, 409);
@@ -188,6 +189,7 @@ admin.post("/content/:name/restore", async (c) => {
   try {
     const doc = await store.putContent(name, checked.data, c.get("email"), expected);
     await purgePublicContent(c);
+    rebuildInBackground(c);
     return c.json({ ok: true, updatedAt: doc.updatedAt });
   } catch (error) {
     if (error instanceof ConflictError) return c.json({ ok: false, error: "conflict", message: error.message }, 409);
@@ -244,7 +246,23 @@ async function triggerBuild(env: Env): Promise<boolean | null> {
   return null; // not configured
 }
 
-/** Publish rebuilds the site from the saved content. Saves never rebuild; one build per cooldown (R11). */
+/**
+ * Visitors see a save within seconds from the live content. Page titles, project pages and the sitemap are files, so a
+ * save also starts a site build. GitHub runs one at a time and keeps only the newest one waiting, so several quick saves
+ * cost at most two builds. A failure never affects the save: the hourly refresh job catches up.
+ */
+function rebuildInBackground(c: Context<{ Bindings: Env; Variables: Vars }>) {
+  const build = triggerBuild(c.env).then((started) => {
+    if (started === false) console.error("site rebuild was not started: check GITHUB_REPO and GITHUB_DISPATCH_TOKEN");
+  });
+  try {
+    c.executionCtx.waitUntil(build);
+  } catch {
+    // No ExecutionContext (tests): the request is already on its way.
+  }
+}
+
+/** Rebuilds the site by hand, at most once per cooldown (R11). */
 admin.post("/publish", async (c) => {
   if (!(c.env.GITHUB_REPO && c.env.GITHUB_DISPATCH_TOKEN) && !c.env.DEPLOY_HOOK_URL) {
     return c.json({ ok: false, error: "publish_not_configured" }, 501);

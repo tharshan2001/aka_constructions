@@ -1,0 +1,34 @@
+name: Refresh site content
+
+# Safety net. A dashboard save starts a deploy by itself; if that did not happen, this notices within about an hour that
+# the live site was built from older content and starts one. It needs no secrets.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:
+  group: refresh-content
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Deploy if the dashboard has newer content
+        env:
+          API: ${{ vars.API_URL || 'https://aka-api.broken-darkness-5424.workers.dev' }}
+          SITE: ${{ vars.SITE_URL || 'https://akabuilders.lk' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          saved=$(curl -fsS --retry 3 --max-time 20 "$API/api/content?check=$GITHUB_RUN_ID" | jq -r '.updatedAt // empty')
+          built=$(curl -fsS --retry 3 --max-time 20 "$SITE/content-version.json?check=$GITHUB_RUN_ID" | jq -r '.updatedAt // empty' || true)
+          echo "saved: ${saved:-never}  built from: ${built:-unknown}"
+          if [ -n "$saved" ] && [ "$saved" != "$built" ]; then
+            gh workflow run deploy-site.yml --repo "$GITHUB_REPOSITORY" --ref main
+            echo "Deploy started."
+          fi

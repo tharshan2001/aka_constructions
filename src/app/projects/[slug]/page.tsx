@@ -7,6 +7,7 @@ import { QuoteButton } from "@/components/site/QuoteButton";
 import { SiteProvider } from "@/components/site/SiteProvider";
 import { projects } from "@/lib/data/projects";
 import { settings } from "@/lib/data/settings";
+import { absoluteUrl, jsonLdHtml, projectJsonLd, shorten } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -20,12 +21,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const project = projects.find((item) => item.slug === slug);
   if (!project) return {};
+  const title = `${project.title}, ${project.location}`;
+  const description = shorten(project.description);
+  const images = [absoluteUrl(project.image)];
   return {
-    title: `${project.title} | ${settings.company.name}`,
-    description: project.description,
+    title: `${title} | ${settings.company.name}`,
+    description,
     alternates: { canonical: "./" },
-    openGraph: { type: "article", title: project.title, description: project.description, url: "./", images: [project.image] },
-    twitter: { card: "summary_large_image", title: project.title, description: project.description, images: [project.image] },
+    openGraph: { type: "article", siteName: settings.company.name, title, description, url: "./", images },
+    twitter: { card: "summary_large_image", title, description, images },
   };
 }
 
@@ -39,6 +43,7 @@ export default async function ProjectPage({ params }: PageProps) {
 
   return (
     <div className="site-root min-h-screen bg-white">
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(projectJsonLd(project, settings.company.name))} />
       <SiteProvider>
         <header className="border-b border-charcoal-border bg-charcoal-deep">
           <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">

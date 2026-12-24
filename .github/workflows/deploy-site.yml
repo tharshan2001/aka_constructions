@@ -44,17 +44,19 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Pulls what editors saved in MongoDB (read-only user) into content/*.json. In production a database
-      # failure fails the deploy, so the live site is never silently built from stale content.
+      # Pulls what editors saved in the dashboard (from the public API) into content/*.json. If that cannot be read,
+      # the deploy fails, so the live site is never silently built from stale content.
       - name: Build site from saved content
         run: npm run build:cloudflare
         env:
+          CONTENT_API_URL: ${{ vars.API_URL || 'https://aka-api.broken-darkness-5424.workers.dev' }}
+          # Optional: read the database directly instead of through the API.
           CONTENT_MONGODB_URI: ${{ secrets.CONTENT_MONGODB_URI }}
           # Public address for sitemap.xml and robots.txt. Set the repository variable SITE_URL once you have a custom domain.
           NEXT_PUBLIC_SITE_URL: ${{ vars.SITE_URL }}
           # Address of the API Worker. The dashboard (/manage) signs in and saves through it.
           NEXT_PUBLIC_API_URL: ${{ vars.API_URL || 'https://aka-api.broken-darkness-5424.workers.dev' }}
-          CONTENT_REQUIRE_DB: ${{ secrets.CONTENT_MONGODB_URI != '' && 'true' || 'false' }}
+          CONTENT_REQUIRE_DB: "true"
       - name: Deploy ./out
         uses: cloudflare/wrangler-action@v3
         with:

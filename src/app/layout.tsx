@@ -3,6 +3,7 @@ import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { services } from "@/lib/data/services";
 import { settings } from "@/lib/data/settings";
+import { businessJsonLd, jsonLdHtml } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-url";
 
 const inter = Inter({
@@ -39,42 +40,11 @@ export const metadata: Metadata = {
   },
 };
 
-const profiles = Object.values(settings.footer.social).filter(Boolean);
-
-/** What Google reads to understand the business. Only facts that are also on the site. */
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "GeneralContractor",
-  "@id": `${SITE_URL}/#business`,
-  name: settings.company.name,
-  description: settings.seo.description,
-  url: SITE_URL,
-  logo: `${SITE_URL}/logo-full.png`,
-  image: `${SITE_URL}/og-image.png`,
-  telephone: settings.company.phoneHref.replace("tel:", ""),
-  email: settings.company.email,
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: settings.company.address[0].replace(/,$/, ""),
-    addressLocality: "Colombo",
-    postalCode: "01100",
-    addressCountry: "LK",
-  },
-  openingHours: "Mo-Sa 09:00-18:00",
-  areaServed: { "@type": "Country", name: "Sri Lanka" },
-  ...(settings.googleReviews.profileUrl && { hasMap: settings.googleReviews.profileUrl }),
-  ...(profiles.length > 0 && { sameAs: profiles }),
-  makesOffer: services.map((service) => ({
-    "@type": "Offer",
-    itemOffered: { "@type": "Service", name: service.title, description: service.description },
-  })),
-};
-
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${inter.variable} ${jakarta.variable}`}>
       <body className="min-h-screen bg-white text-slate-800 antialiased">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(businessJsonLd(settings, services))} />
         {children}
       </body>
     </html>
