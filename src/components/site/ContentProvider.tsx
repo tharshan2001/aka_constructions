@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { buildFaq, faq, type FaqItem } from "@/lib/data/faq";
 import { buildProcessSteps, processSteps, type ProcessStep } from "@/lib/data/process";
 import { buildProjects, projects, type Project } from "@/lib/data/projects";
 import { buildServices, services, type Service } from "@/lib/data/services";
@@ -15,10 +16,11 @@ export type Content = {
   testimonials: Testimonial[];
   stats: Stat[];
   processSteps: ProcessStep[];
+  faq: FaqItem[];
 };
 
 /** What the page was built with. It is the first paint, and what stays if the live copy cannot be fetched. */
-const BUILT: Content = { settings, services, projects, testimonials, stats, processSteps };
+const BUILT: Content = { settings, services, projects, testimonials, stats, processSteps, faq };
 
 const ContentContext = createContext<Content>(BUILT);
 
@@ -47,6 +49,7 @@ function apply(saved: Record<string, unknown>): Content {
   section(() => hasItems(saved.testimonials) && (next.testimonials = buildTestimonials(saved.testimonials)));
   section(() => hasItems(saved.stats) && (next.stats = buildStats(saved.stats)));
   section(() => hasItems(saved.process) && (next.processSteps = buildProcessSteps(saved.process)));
+  section(() => hasItems(saved.faq) && (next.faq = buildFaq(saved.faq)));
   return next;
 }
 

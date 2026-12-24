@@ -6,6 +6,7 @@ import services from "../../content/services.json";
 import testimonials from "../../content/testimonials.json";
 import stats from "../../content/stats.json";
 import process_ from "../../content/process.json";
+import faq from "../../content/faq.json";
 import settings from "../../content/settings.json";
 import { authenticate, checkPassword, createSession } from "./admin-auth";
 import { readBackupStatus, runBackup } from "./backup";
@@ -19,7 +20,7 @@ import { ConflictError, createStore, type Lead, type Store } from "./store";
 type Vars = { email: string; store: Store };
 
 /** Committed JSON is the seed and the offline fallback: used until an editor saves a name for the first time. */
-const SEED: Record<string, unknown> = { projects, services, testimonials, stats, process: process_, settings };
+const SEED: Record<string, unknown> = { projects, services, testimonials, stats, process: process_, faq, settings };
 const NAMES = Object.keys(contentSchemas);
 const LEAD_STATUSES: Lead["status"][] = ["new", "contacted", "closed"];
 const PUBLISH_COOLDOWN_MS = 5 * 60 * 1000;

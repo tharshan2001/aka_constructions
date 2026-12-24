@@ -1,3 +1,4 @@
+import type { FaqItem } from "@/lib/data/faq";
 import type { Project } from "@/lib/data/projects";
 import type { Service } from "@/lib/data/services";
 import type { Settings } from "@/lib/data/settings";
@@ -44,6 +45,9 @@ export function postalAddress(lines: string[]) {
   };
 }
 
+/** The company's name on its Google Business Profile, so both are understood as one business. */
+const GOOGLE_PROFILE_NAME = "AKA Construction (PVT LTD)";
+
 /** What Google reads to understand the business. Only facts that are also on the site. */
 export function businessJsonLd(settings: Settings, services: Service[]) {
   const profiles = Object.values(settings.footer.social).filter(Boolean);
@@ -53,6 +57,7 @@ export function businessJsonLd(settings: Settings, services: Service[]) {
     "@type": "GeneralContractor",
     "@id": `${SITE_URL}/#business`,
     name: settings.company.name,
+    alternateName: GOOGLE_PROFILE_NAME,
     description: settings.seo.description,
     url: SITE_URL,
     logo: `${SITE_URL}/logo-full.png`,
@@ -70,6 +75,17 @@ export function businessJsonLd(settings: Settings, services: Service[]) {
     })),
   };
 }
+
+/** The same questions and answers visitors see. */
+export const faqJsonLd = (items: FaqItem[]) => ({
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: items.map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: { "@type": "Answer", text: item.answer },
+  })),
+});
 
 export const projectJsonLd = (project: Project, companyName: string) => ({
   "@context": "https://schema.org",

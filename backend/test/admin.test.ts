@@ -177,7 +177,7 @@ describe("admin content", () => {
   });
   it("lists names with their source", async () => {
     const items = (await (await call("/content")).json()).items;
-    expect(items.map((i: { name: string }) => i.name).sort()).toEqual(["process", "projects", "services", "settings", "stats", "testimonials"]);
+    expect(items.map((i: { name: string }) => i.name).sort()).toEqual(["faq", "process", "projects", "services", "settings", "stats", "testimonials"]);
   });
 });
 

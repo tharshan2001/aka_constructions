@@ -18,7 +18,7 @@ const harness = (over = {}) => {
 test("plan writes edited sections and leaves the rest alone", () => {
   const result = plan({ stats }, () => null);
   assert.deepEqual(result.writes.map((w) => w.name), ["stats"]);
-  assert.equal(result.fromSeed.length, 5);
+  assert.equal(result.fromSeed.length, 6);
   assert.equal(result.writes[0].text, serialize(stats));
 });
 

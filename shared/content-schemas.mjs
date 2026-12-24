@@ -40,6 +40,7 @@ export const contentSchemas = {
       icon: z.enum(["chat", "pencil", "clipboard", "building", "key"]),
     }),
   ),
+  faq: list(z.object({ question: str, answer: str })),
   settings: z.object({
     company: z.object({
       name: str, tagline: str, address: z.array(str).min(1), phone: str, phoneHref: z.string().startsWith("tel:"),
