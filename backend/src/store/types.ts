@@ -50,6 +50,7 @@ export interface Store {
   updateLeadStatus(id: string, status: Lead["status"]): Promise<boolean>;
   /** Returns false when no lead has that id. */
   updateLeadNote(id: string, note: string): Promise<boolean>;
+  countLeadsSince(since: Date): Promise<number>;
   countRecentLeads(ipHash: string, since: Date): Promise<number>;
   hasRecentLead(phone: string, since: Date): Promise<boolean>;
   /** Sign-in rate limiting. `key` is a salted hash (of an IP or an email), never the raw value. Old rows expire by themselves. */

@@ -1,4 +1,33 @@
+import type { Context, Next } from "hono";
 import type { Env } from "./env";
+
+/**
+ * The visitor's network, for rate limits. One home or server gets a whole block of IPv6 addresses (a /64) and can use a
+ * new one for every request, so those count as one visitor. IPv4 addresses are used as they are.
+ */
+export function clientNetwork(c: Context): string {
+  const ip = c.req.header("cf-connecting-ip") ?? "unknown";
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [head, tail] = ip.toLowerCase().split("::") as [string, string | undefined];
+  const start = head ? head.split(":") : [];
+  const end = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? start : [...start, ...Array<string>(Math.max(0, 8 - start.length - end.length)).fill("0"), ...end];
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
+/**
+ * Turns floods away before any database work, using Cloudflare's free counters (see "ratelimits" in wrangler.jsonc).
+ * They are approximate and kept per Cloudflare location; the exact limits in the database still apply afterwards.
+ */
+export const throttle = (name: "API_LIMIT" | "FORM_LIMIT") => async (c: Context<{ Bindings: Env }>, next: Next) => {
+  // A broken counter must not take the site's API down.
+  const outcome = await c.env[name]?.limit({ key: clientNetwork(c) }).catch(() => null);
+  if (outcome && !outcome.success) {
+    c.header("Retry-After", "60");
+    return c.json({ ok: false, error: "rate_limited", message: "Too many requests. Wait a minute and try again.", retryAfterSeconds: 60 }, 429);
+  }
+  await next();
+};
 
 export async function hashIp(ip: string, salt: string): Promise<string> {
   const bytes = new TextEncoder().encode(`${salt}:${ip}`);
