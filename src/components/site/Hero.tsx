@@ -21,7 +21,7 @@ export function Hero() {
   return (
     <section
       id="home"
-      className="relative flex min-h-[540px] w-full items-center overflow-hidden bg-charcoal-deep lg:min-h-[600px]"
+      className="relative flex min-h-[min(calc(100svh-5rem),48rem)] w-full items-center overflow-hidden bg-charcoal-deep lg:min-h-[min(calc(100svh-12.4rem),46rem)]"
     >
       {/* The photo is the first thing people see, so it loads first. The video covers it once it can play. */}
       <img
@@ -48,12 +48,12 @@ export function Hero() {
       )}
       <div className="hero-overlay absolute inset-0" />
 
-      <div className="relative z-[2] mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+      <div className="relative z-[2] mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="max-w-xl">
           <p className="mb-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-brand">
             {settings.hero.eyebrow}
           </p>
-          <h1 className="font-display text-5xl font-extrabold uppercase leading-[1.03] tracking-tight sm:text-6xl lg:text-[68px]">
+          <h1 className="font-display text-5xl font-extrabold uppercase leading-[1.03] tracking-tight sm:text-6xl lg:text-[4.25rem]">
             <span className="block text-white">{settings.hero.titleLine1}</span>
             <span className="block text-brand">{settings.hero.titleLine2}</span>
           </h1>

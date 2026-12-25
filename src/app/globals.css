@@ -52,10 +52,18 @@
     scroll-behavior: smooth;
   }
 
-  /* The sticky header is 80px tall: keep anchored sections from landing underneath it. */
+  /* On computers the whole site grows with the window (text, spacing and pictures together), so a section that fits a
+     laptop also fills a large monitor. Never below the browser's own text size. The dashboard is not affected. */
+  @media (min-width: 1024px) {
+    html:has(.site-root) {
+      font-size: clamp(100%, min(1.1765vw, 2.162svh), 180%);
+    }
+  }
+
+  /* The sticky header is 5rem tall: keep anchored sections from landing underneath it. */
   section[id],
   footer[id] {
-    scroll-margin-top: 80px;
+    scroll-margin-top: 5rem;
   }
 
   /* "clip" (not "hidden") so the page still has no sideways scroll but position: sticky keeps working. */
@@ -96,6 +104,27 @@
 }
 
 @layer components {
+  /* One screen: what is left under the header. A minimum, so longer text grows the section and is never cut off.
+     The cap stops very tall windows from filling up with empty space. */
+  @media (min-width: 1024px) {
+    .screen {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: min(calc(100svh - 5rem), 48rem);
+    }
+  }
+
+  .section-pad {
+    padding-block: clamp(2rem, 4.5svh, 3rem);
+  }
+
+  @media (min-width: 1024px) {
+    .section-pad {
+      padding-block: clamp(2.25rem, 6svh, 4.5rem);
+    }
+  }
+
   .hero-bg-media {
     @apply absolute inset-0 z-0 h-full w-full object-cover;
     object-position: center;

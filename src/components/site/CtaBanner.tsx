@@ -10,7 +10,7 @@ export function CtaBanner() {
   const { openQuote } = useSite();
 
   return (
-    <section className="relative overflow-hidden border-t border-charcoal-border bg-charcoal-deep">
+    <section className="relative overflow-hidden border-t lg:flex lg:flex-1 lg:items-center border-charcoal-border bg-charcoal-deep">
       <img
         loading="lazy"
         decoding="async"
@@ -19,7 +19,7 @@ export function CtaBanner() {
         alt={settings.cta.imageAlt}
         className="absolute inset-0 h-full w-full object-cover opacity-20"
       />
-      <div className="relative z-10 mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-4 py-12 sm:px-6 md:flex-row lg:px-8 lg:py-14">
+      <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-6 px-4 py-9 sm:px-6 md:flex-row lg:px-8 lg:py-14">
         <div className="flex items-center gap-4 text-center md:text-left">
           <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-full border border-brand/50 bg-brand/10 text-brand sm:flex">
             <Icon name="building" className="h-7 w-7" />
