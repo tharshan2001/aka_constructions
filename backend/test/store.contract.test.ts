@@ -40,6 +40,26 @@ describe.each(makers)("Store contract: %s", (_name, make) => {
     expect(await store.countLoginFailures("nobody", new Date(now - 15 * 60 * 1000))).toBe(0);
   });
 
+  it("keeps an editor's password hash, and lets a reset link be used once and only in time", async () => {
+    expect(await store.getCredential("ed@aka.test")).toBeNull();
+    const later = new Date(Date.now() + 60_000);
+    await store.addResetToken("t-used", "ed@aka.test", later);
+    await store.addResetToken("t-late", "ed@aka.test", new Date(Date.now() + 5));
+    expect(await store.takeResetToken("t-used", new Date())).toBe("ed@aka.test");
+    expect(await store.takeResetToken("t-used", new Date())).toBeNull();
+    expect(await store.takeResetToken("t-late", later)).toBeNull();
+    expect(await store.takeResetToken("t-unknown", new Date())).toBeNull();
+
+    await store.addResetToken("t-ed", "ed@aka.test", later);
+    await store.addResetToken("t-amy", "amy@aka.test", later);
+    const row = { email: "ed@aka.test", entry: "ed@aka.test=a.b", seed: "s", changedAt: new Date() };
+    await store.setCredential(row);
+    await store.setCredential({ ...row, entry: "ed@aka.test=c.d" });
+    expect((await store.getCredential("ed@aka.test"))?.entry).toBe("ed@aka.test=c.d");
+    expect(await store.takeResetToken("t-ed", new Date())).toBeNull(); // cancelled by the change
+    expect(await store.takeResetToken("t-amy", new Date())).toBe("amy@aka.test");
+  });
+
   it("stores and lists leads newest first", async () => {
     await store.addLead(lead({ name: "old", createdAt: new Date(Date.now() - 5000) }));
     await store.addLead(lead({ name: "new" }));

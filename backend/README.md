@@ -14,7 +14,7 @@ the copy it was built with. Answers are cached for about 10 seconds. Only the si
 browser. Everything in it is already public on the website.
 
 ## Admin API (`/api/admin/*`, editors only)
-Every request except `POST /api/admin/login` needs `Authorization: Bearer <session token>` from a sign-in as an
+Every request except `POST /api/admin/login`, `/password/forgot` and `/password/reset` needs `Authorization: Bearer <session token>` from a sign-in as an
 editor listed in `ADMIN_USERS` (setup: `docs/admin-login.md`); changes (PUT, POST, PATCH) also need an allowed
 `Origin`. Local dev: set `STORE=memory` and
 `ADMIN_DEV_EMAIL=you@local.test` in `.dev.vars` (ignored when a real database is configured).

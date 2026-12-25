@@ -8,10 +8,11 @@ import stats from "../../content/stats.json";
 import process_ from "../../content/process.json";
 import faq from "../../content/faq.json";
 import settings from "../../content/settings.json";
-import { authenticate, checkPassword, createSession } from "./admin-auth";
+import { authenticate, changePassword, checkPassword, createSession, hashResetToken, isEditor, newResetToken } from "./admin-auth";
 import { readBackupStatus, runBackup } from "./backup";
 import { media } from "./media";
 import { pageParams } from "./paging";
+import { sendPasswordChanged, sendResetLink } from "./password-email";
 import { purgePublicContent } from "./public-content";
 import type { Env } from "./env";
 import { allowedOrigin, hashIp } from "./spam";
@@ -31,7 +32,31 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_PER_IP = 8;
 const LOGIN_MAX_PER_EMAIL = 20;
 
-// Sign-in. This is the only /api/admin route that does not need a session, so it is registered before the check below.
+const RESET_WINDOW_MS = 60 * 60 * 1000;
+const RESET_MAX_PER_IP = 6;
+const RESET_MAX_PER_EMAIL = 3;
+const RESET_LINK_MS = 30 * 60 * 1000;
+const PASSWORD_MIN = 12;
+const TOO_MANY = { ok: false, error: "rate_limited", message: "Too many attempts. Wait 15 minutes and try again.", retryAfterSeconds: LOGIN_WINDOW_MS / 1000 };
+
+/** Work that carries on after the answer is sent (Workers), or finishes first when there is no ExecutionContext (tests). */
+async function defer(c: Context, work: Promise<unknown>) {
+  try {
+    c.executionCtx.waitUntil(work);
+  } catch {
+    await work;
+  }
+}
+
+/** The new password from a request, or the reason it cannot be used. */
+function newPassword(value: unknown): { password: string } | { problem: string } {
+  const password = typeof value === "string" ? value : "";
+  if (password.length < PASSWORD_MIN) return { problem: `Use at least ${PASSWORD_MIN} characters. Three or four random words work well.` };
+  if (password.length > 200) return { problem: "That password is too long. Use 200 characters or fewer." };
+  return { password };
+}
+
+// Signing in and resetting a forgotten password are the only /api/admin routes that do not need a session, so they are registered before the check below.
 admin.post("/login", async (c) => {
   const origin = c.req.header("origin");
   if (!origin || !allowedOrigin(origin, c.env)) return c.json({ ok: false, error: "forbidden" }, 403);
@@ -50,11 +75,11 @@ admin.post("/login", async (c) => {
     const emailKey = `email:${await hashIp(email, salt)}`;
     const since = new Date(Date.now() - LOGIN_WINDOW_MS);
     if ((await store.countLoginFailures(ipKey, since)) >= LOGIN_MAX_PER_IP || (await store.countLoginFailures(emailKey, since)) >= LOGIN_MAX_PER_EMAIL) {
-      return c.json({ ok: false, error: "rate_limited", message: "Too many attempts. Wait 15 minutes and try again.", retryAfterSeconds: LOGIN_WINDOW_MS / 1000 }, 429);
+      return c.json(TOO_MANY, 429);
     }
 
-    const editor = await checkPassword(c.env, email, password);
-    const session = editor ? await createSession(c.env, editor) : null;
+    const editor = await checkPassword(c.env, store, email, password);
+    const session = editor ? await createSession(c.env, store, editor) : null;
     if (editor && !session) {
       console.error("ADMIN_SESSION_SECRET is missing or shorter than 32 characters");
       return c.json({ ok: false, error: "unavailable" }, 503);
@@ -75,25 +100,94 @@ admin.post("/login", async (c) => {
   }
 });
 
+// "Forgot password": emails a link. The answer is the same whether or not the email is an editor's, and the lookup and
+// sending happen after it, so neither the text nor the timing gives an editor's address away.
+admin.post("/password/forgot", async (c) => {
+  const origin = c.req.header("origin");
+  if (!origin || !allowedOrigin(origin, c.env)) return c.json({ ok: false, error: "forbidden" }, 403);
+  const body = (await c.req.json().catch(() => null)) as { email?: unknown } | null;
+  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (!email || email.length > 200) return c.json({ ok: false, error: "invalid", message: "Enter your email address." }, 400);
+
+  const salt = c.env.IP_SALT ?? (c.env.STORE === "memory" ? "dev-salt" : "");
+  if (!salt || !c.env.EMAIL || !c.env.EMAIL_FROM || !c.env.ADMIN_URL) {
+    return c.json({ ok: false, error: "unavailable", message: "Reset emails are not set up yet. Ask the site owner to set a new password for you." }, 503);
+  }
+
+  const store = createStore(c.env);
+  let work: Promise<unknown> = Promise.resolve();
+  try {
+    const now = new Date();
+    const since = new Date(now.getTime() - RESET_WINDOW_MS);
+    const ipKey = `reset-ip:${await hashIp(c.req.header("cf-connecting-ip") ?? "unknown", salt)}`;
+    if ((await store.countLoginFailures(ipKey, since)) >= RESET_MAX_PER_IP) {
+      return c.json({ ok: false, error: "rate_limited", message: "Too many requests. Wait an hour and try again.", retryAfterSeconds: RESET_WINDOW_MS / 1000 }, 429);
+    }
+    await store.recordLoginFailure(ipKey, now);
+
+    work = (async () => {
+      const emailKey = `reset-email:${await hashIp(email, salt)}`;
+      if (!isEditor(c.env, email) || (await store.countLoginFailures(emailKey, since)) >= RESET_MAX_PER_EMAIL) return;
+      await store.recordLoginFailure(emailKey, now);
+      const token = newResetToken();
+      await store.addResetToken(await hashResetToken(token), email, new Date(now.getTime() + RESET_LINK_MS));
+      await sendResetLink(c.env, email, token);
+    })().catch((error) => console.error("reset email failed", error instanceof Error ? error.message : error));
+    return c.json({ ok: true });
+  } finally {
+    await defer(c, work.then(() => store.close()));
+  }
+});
+
+// Sets a new password with the token from the emailed link. The link works once.
+admin.post("/password/reset", async (c) => {
+  const origin = c.req.header("origin");
+  if (!origin || !allowedOrigin(origin, c.env)) return c.json({ ok: false, error: "forbidden" }, 403);
+  const body = (await c.req.json().catch(() => null)) as { token?: unknown; password?: unknown } | null;
+  const token = typeof body?.token === "string" ? body.token : "";
+  // Check the password first, so a password that is too short does not use up the link.
+  const next = newPassword(body?.password);
+  if ("problem" in next) return c.json({ ok: false, error: "weak_password", message: next.problem }, 400);
+
+  const salt = c.env.IP_SALT ?? (c.env.STORE === "memory" ? "dev-salt" : "");
+  if (!salt) return c.json({ ok: false, error: "unavailable" }, 503);
+  const store = createStore(c.env);
+  let work: Promise<unknown> = Promise.resolve();
+  try {
+    const now = new Date();
+    const ipKey = `reset-try:${await hashIp(c.req.header("cf-connecting-ip") ?? "unknown", salt)}`;
+    if ((await store.countLoginFailures(ipKey, new Date(now.getTime() - LOGIN_WINDOW_MS))) >= LOGIN_MAX_PER_IP) return c.json(TOO_MANY, 429);
+
+    const email = token && token.length <= 200 ? await store.takeResetToken(await hashResetToken(token), now) : null;
+    if (!email || !(await changePassword(c.env, store, email, next.password))) {
+      await store.recordLoginFailure(ipKey, now);
+      return c.json({ ok: false, error: "bad_link", message: "This link has expired or was already used. Ask for a new one." }, 400);
+    }
+    work = sendPasswordChanged(c.env, email);
+    return c.json({ ok: true, email });
+  } finally {
+    await defer(c, work.then(() => store.close()));
+  }
+});
+
 admin.use("*", async (c, next) => {
   // Changes must come from our own site. The session token is not a cookie, but this also keeps stray tools out.
   if (c.req.method !== "GET" && c.req.method !== "OPTIONS") {
     const origin = c.req.header("origin");
     if (!origin || !allowedOrigin(origin, c.env)) return c.json({ ok: false, error: "forbidden" }, 403);
   }
-  const email = await authenticate(c.req.raw, c.env);
-  if (!email) return c.json({ ok: false, error: "unauthorized" }, 401);
-  c.set("email", email);
-  const store = createStore(c.env);
-  c.set("store", store);
+  let store: Store | null = null;
+  const open = () => (store ??= createStore(c.env));
   try {
+    const email = await authenticate(c.req.raw, c.env, open);
+    if (!email) return c.json({ ok: false, error: "unauthorized" }, 401);
+    c.set("email", email);
+    c.set("store", open());
     await next();
   } finally {
-    try {
-      c.executionCtx.waitUntil(store.close());
-    } catch {
-      await store.close();
-    }
+    // Read through a function: TypeScript cannot see that open() may have set it.
+    const opened = ((): Store | null => store)();
+    if (opened) await defer(c, opened.close());
   }
 });
 
@@ -115,6 +209,32 @@ const parseDate = (value: unknown) => {
 };
 
 admin.get("/me", (c) => c.json({ ok: true, email: c.get("email") }));
+
+// Change password while signed in. Other devices are signed out; this one gets a fresh session.
+admin.post("/password", async (c) => {
+  const store = c.get("store");
+  const email = c.get("email");
+  const body = (await c.req.json().catch(() => null)) as { current?: unknown; password?: unknown } | null;
+  const current = typeof body?.current === "string" ? body.current.slice(0, 200) : "";
+  const next = newPassword(body?.password);
+  if ("problem" in next) return c.json({ ok: false, error: "weak_password", message: next.problem }, 400);
+
+  const now = new Date();
+  const salt = c.env.IP_SALT ?? (c.env.STORE === "memory" ? "dev-salt" : "");
+  if (!salt) return c.json({ ok: false, error: "unavailable" }, 503);
+  const key = `change:${await hashIp(email, salt)}`;
+  if ((await store.countLoginFailures(key, new Date(now.getTime() - LOGIN_WINDOW_MS))) >= LOGIN_MAX_PER_IP) return c.json(TOO_MANY, 429);
+  if (!(await checkPassword(c.env, store, email, current))) {
+    await store.recordLoginFailure(key, now);
+    // Not a 401: that would tell the dashboard the session itself has ended.
+    return c.json({ ok: false, error: "wrong_password", message: "Your current password is not right." }, 400);
+  }
+  if (!(await changePassword(c.env, store, email, next.password))) return c.json({ ok: false, error: "unauthorized" }, 401);
+  const session = await createSession(c.env, store, email);
+  if (!session) return c.json({ ok: false, error: "unavailable" }, 503);
+  await defer(c, sendPasswordChanged(c.env, email));
+  return c.json({ ok: true, token: session.token, expiresAt: session.expiresAt });
+});
 
 admin.get("/content", async (c) => {
   const store = c.get("store");

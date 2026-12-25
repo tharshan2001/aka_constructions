@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsUpDown, ExternalLink, ImageIcon, Inbox, LayoutDashboard, LogOut } from "lucide-react";
+import { ChevronsUpDown, ExternalLink, ImageIcon, Inbox, KeyRound, LayoutDashboard, LogOut } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
@@ -147,6 +147,11 @@ export function AppSidebar({ view, email, newLeads }: Props) {
                 <DropdownMenuItem asChild>
                   <a href={withBase("/")} target="_blank" rel="noreferrer">
                     <ExternalLink /> View website
+                  </a>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a href={hrefFor({ kind: "account" })} onClick={choose}>
+                    <KeyRound /> Change password
                   </a>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => clearToken("signed-out")}>

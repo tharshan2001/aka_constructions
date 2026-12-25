@@ -29,13 +29,18 @@ export type View =
   | { kind: "overview" }
   | { kind: "leads" }
   | { kind: "media" }
+  | { kind: "account" }
   | { kind: "content"; name: Section; part?: SettingsPart };
+
+/** The token of an emailed reset link (#/reset/<token>), or null on any other page. */
+export const resetToken = (hash: string) => /^#\/reset\/([\w-]+)$/.exec(hash)?.[1] ?? null;
 
 /** The address bar hash is the route, so the dashboard works as one static page and back/forward just work. */
 export function parseHash(hash: string): View {
   const [kind, name, part] = hash.replace(/^#\/?/, "").split("/");
   if (kind === "leads") return { kind: "leads" };
   if (kind === "media") return { kind: "media" };
+  if (kind === "account") return { kind: "account" };
   if (kind === "content") {
     if (name === "settings") return { kind: "content", name: "settings", part: SETTINGS_PARTS.find((p) => p.id === part)?.id ?? SETTINGS_PARTS[0].id };
     const section = SECTIONS.find((s) => s.name === name);

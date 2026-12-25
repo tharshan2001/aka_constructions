@@ -13,7 +13,12 @@
   "triggers": { "crons": ["0 3 * * *"] },
   // The public site and the dashboard both call this Worker on its workers.dev address.
   "workers_dev": true,
+  // Password emails for the dashboard. The sender's domain must be set up under Email Sending in Cloudflare; on the free
+  // plan each editor's address must also be a verified destination address. See docs/admin-login.md.
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["dashboard@akabuilders.lk"] }],
   "vars": {
+    "EMAIL_FROM": "dashboard@akabuilders.lk",
+    "ADMIN_URL": "https://akabuilders.lk/manage/",
     // Comma-separated origins allowed to call the API from a browser. Add your custom domain here once it exists.
     "ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:3100,https://aka-construction.pages.dev,https://akabuilders.lk,https://www.akabuilders.lk,https://admin.akabuilders.lk"
   }

@@ -1,4 +1,4 @@
-import { ConflictError, tidyChannels, type ContentDoc, type Lead, type MediaFile, type Store } from "./types";
+import { ConflictError, tidyChannels, type ContentDoc, type Credential, type Lead, type MediaFile, type Store } from "./types";
 
 /** In-memory store for tests and local dev (STORE=memory). Data is lost on restart. */
 export class MemoryStore implements Store {
@@ -7,6 +7,8 @@ export class MemoryStore implements Store {
   revisions: ContentDoc[] = [];
   loginFailures: { key: string; at: Date }[] = [];
   media = new Map<string, MediaFile>();
+  credentials = new Map<string, Credential>();
+  resetTokens = new Map<string, { email: string; expiresAt: Date }>();
 
   async ping() {}
   async ensureIndexes() {}
@@ -54,6 +56,22 @@ export class MemoryStore implements Store {
   }
   async countLoginFailures(key: string, since: Date) {
     return this.loginFailures.filter((f) => f.key === key && f.at >= since).length;
+  }
+  async getCredential(email: string) {
+    return this.credentials.get(email) ?? null;
+  }
+  async setCredential(credential: Credential) {
+    this.credentials.set(credential.email, credential);
+    for (const [hash, row] of this.resetTokens) if (row.email === credential.email) this.resetTokens.delete(hash);
+  }
+  async addResetToken(tokenHash: string, email: string, expiresAt: Date) {
+    for (const [hash, row] of this.resetTokens) if (row.expiresAt <= new Date()) this.resetTokens.delete(hash);
+    this.resetTokens.set(tokenHash, { email, expiresAt });
+  }
+  async takeResetToken(tokenHash: string, now: Date) {
+    const row = this.resetTokens.get(tokenHash);
+    this.resetTokens.delete(tokenHash);
+    return row && row.expiresAt > now ? row.email : null;
   }
   async putMedia(file: MediaFile) {
     if (this.media.has(file.name)) return false;

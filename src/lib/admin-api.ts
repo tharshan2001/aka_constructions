@@ -67,6 +67,14 @@ export const api = {
     saveToken(result.token, result.expiresAt);
     return result.email;
   },
+  /** Emails a reset link. Succeeds for unknown addresses too, on purpose. */
+  forgotPassword: (email: string) => request<{ ok: true }>("/password/forgot", send("POST", { email })),
+  resetPassword: (token: string, password: string) => request<{ email: string }>("/password/reset", send("POST", { token, password })).then((r) => r.email),
+  /** Every other session ends; this browser keeps working with the new token. */
+  changePassword: async (current: string, password: string) => {
+    const result = await request<{ token: string; expiresAt: number }>("/password", send("POST", { current, password }));
+    saveToken(result.token, result.expiresAt);
+  },
   me: () => request<{ email: string }>("/me"),
   listContent: () => request<{ items: ContentList }>("/content").then((r) => r.items),
   getContent: (name: string) => request<ContentDoc>(`/content/${name}`),

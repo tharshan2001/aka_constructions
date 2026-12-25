@@ -16,6 +16,12 @@ export type Env = {
   ADMIN_USERS?: string;
   /** Random string (32+ characters) that signs dashboard sessions (secret). Changing it signs everyone out. */
   ADMIN_SESSION_SECRET?: string;
+  /** Sends password emails (Cloudflare Email Sending, `send_email` in wrangler.jsonc). Unset = "Forgot password" is off. */
+  EMAIL?: { send(message: { from: { email: string; name: string }; to: string; subject: string; text: string }): Promise<unknown> };
+  /** Address password emails come from. Its domain must be set up for Email Sending in Cloudflare. */
+  EMAIL_FROM?: string;
+  /** The dashboard's address, used in reset links. Fixed here so a request can never choose where a link points. */
+  ADMIN_URL?: string;
   /** Local development only (needs STORE=memory): act as this editor without signing in. */
   ADMIN_DEV_EMAIL?: string;
   /** Publish option A (recommended): start the "Deploy site" GitHub Actions workflow. "owner/repo". */
