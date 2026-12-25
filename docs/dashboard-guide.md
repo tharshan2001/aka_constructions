@@ -43,6 +43,8 @@ Pick a page in the sidebar. **Company & pages** is split into small pages: Compa
 - The text is checked when you save, so a bad edit is refused with a message and never reaches the site.
 - Search titles and descriptions, share previews, each project's own page and the list of pages for Google update by
   themselves about 3 minutes later. Google then needs days or weeks to show the new text in its results.
+- Each project has its own page. Overview, scope, challenge, result, milestones and client quote are optional: what you leave empty is not shown. Use only real facts and real quotes.
+- A new project opens in a pop-up until its page has been built, a few minutes after you save.
 - Renaming a project changes its web address, and the old address stops working. Avoid it once a link has been shared.
 - Keep the name, address, phone and hours the same here and on your Google Business Profile.
 

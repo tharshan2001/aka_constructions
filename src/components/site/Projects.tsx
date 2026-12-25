@@ -1,18 +1,18 @@
 "use client";
 
 import { useRef } from "react";
+import Link from "next/link";
 import { Icon } from "@/components/icons";
-import { useSite } from "@/components/site/SiteProvider";
 import { useContent } from "@/components/site/ContentProvider";
 import { imageSet } from "@/lib/image-set";
 import { useParallax } from "@/hooks/use-parallax";
+import { ProjectLink } from "@/components/site/ProjectLink";
 
 /** How far each card drifts per pixel of scroll. Mixed signs and sizes so neighbours move against each other. */
 const SPEEDS = [0.06, -0.08, 0.05, -0.06];
 
 export function Projects() {
   const { projects } = useContent();
-  const { openQuote, openProject } = useSite();
   const grid = useRef<HTMLDivElement>(null);
   useParallax(grid);
 
@@ -33,17 +33,16 @@ export function Projects() {
               Creating Legacies.
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={() => openQuote("Project Portfolio Inquiry")}
+          <Link
+            href="/projects/"
             className="group inline-flex min-h-[24px] items-center gap-2 py-1 text-xs font-bold uppercase tracking-wider text-slate-300 transition-colors hover:text-brand"
           >
-            Discuss your project
+            View all projects
             <Icon
               name="arrow-right"
               className="h-4 w-4 transition-transform group-hover:translate-x-1"
             />
-          </button>
+          </Link>
         </div>
 
         {/* Two big columns. Every second card sits lower, and each card drifts at its own speed as you scroll (useParallax). */}
@@ -58,11 +57,7 @@ export function Projects() {
               data-speed={SPEEDS[index % SPEEDS.length]}
               className={index % 2 === 1 ? "md:mt-20" : undefined}
             >
-              <button
-                type="button"
-                onClick={() => openProject(project)}
-                className="group block w-full text-left"
-              >
+              <ProjectLink project={project} className="group block w-full text-left">
                 <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-charcoal-border bg-charcoal-deep transition-colors duration-300 group-hover:border-brand/70">
                   <img
                     loading="lazy"
@@ -91,7 +86,7 @@ export function Projects() {
                     View →
                   </span>
                 </div>
-              </button>
+              </ProjectLink>
             </div>
           ))}
         </div>
