@@ -29,6 +29,9 @@ export type MediaKind = "webp" | "jpg" | "png";
 export type MediaFile = { name: string; type: MediaKind; size: number; data: Uint8Array; createdAt: Date; createdBy: string };
 export type MediaInfo = Omit<MediaFile, "data">;
 
+/** A password an editor chose in the dashboard. It replaces the one in ADMIN_USERS for as long as `seed` still matches that entry. */
+export type Credential = { email: string; entry: string; seed: string; changedAt: Date };
+
 /**
  * Everything the API needs from a database. The Worker only talks to this interface, so the
  * backend can be swapped (Mongo -> D1) without touching routes. See docs/backend-plan.md R1/R14.
@@ -52,6 +55,13 @@ export interface Store {
   /** Sign-in rate limiting. `key` is a salted hash (of an IP or an email), never the raw value. Old rows expire by themselves. */
   recordLoginFailure(key: string, at: Date): Promise<void>;
   countLoginFailures(key: string, since: Date): Promise<number>;
+  getCredential(email: string): Promise<Credential | null>;
+  /** Saves a new password hash and cancels every reset link the editor still has. */
+  setCredential(credential: Credential): Promise<void>;
+  /** Stores the hash of a reset link's token, never the token itself. Also clears out expired ones. */
+  addResetToken(tokenHash: string, email: string, expiresAt: Date): Promise<void>;
+  /** Uses up a reset link: returns its email once, and null when it is unknown, expired or already used. */
+  takeResetToken(tokenHash: string, now: Date): Promise<string | null>;
   /** Saves a picture. Returns false (and changes nothing) when a picture with that name already exists. */
   putMedia(file: MediaFile): Promise<boolean>;
   getMedia(name: string): Promise<MediaFile | null>;

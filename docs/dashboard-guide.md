@@ -1,7 +1,7 @@
 # Using the website dashboard
 
 For the people who run the site day to day. No code needed. Open **`<site address>/manage`** and sign in with
-the email address the site owner added for you (you get a code by email, or sign in with Google if that is set up).
+the email address the site owner added for you and your password.
 
 If you see "You are not signed in, or your email is not on the editors list", ask the site owner to add you.
 
@@ -57,7 +57,8 @@ Overview page means a backup failed or is more than 2 days old: tell the site ow
 ## When something goes wrong
 | Problem | What to do |
 |---|---|
-| Cannot sign in | Check you used the right email; ask the owner to add you. |
+| Cannot sign in | Check you used the right email, then use **Forgot password?** on the sign-in screen. Still stuck? Ask the owner to add you. |
+| Change your password | Account menu (bottom left) -> **Change password**. Other devices are signed out. |
 | Save fails with a red message | Read the message; it names the field. If it says the server could not be reached, check your connection and press **Try again** in the notice. |
 | Website did not change | Wait half a minute, refresh with Ctrl/Cmd + Shift + R, then tell the owner. |
 | Deleted or changed something by mistake | Content: **History** -> Restore. Quote request status: **Undo** right after, or set it again. |

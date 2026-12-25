@@ -1,6 +1,6 @@
 import { Binary, MongoClient, ObjectId, type Collection, type Db, type MongoClientOptions } from "mongodb";
 import { ensureIndexes } from "./indexes.mjs";
-import { ConflictError, tidyChannels, type ContentDoc, type Lead, type MediaFile, type Store } from "./types";
+import { ConflictError, tidyChannels, type ContentDoc, type Credential, type Lead, type MediaFile, type Store } from "./types";
 
 type ContentRow = { _id: string; data: unknown; updatedAt: Date; updatedBy: string };
 type RevisionRow = { name: string; data: unknown; updatedAt: Date; updatedBy: string; savedAt: Date };
@@ -123,6 +123,31 @@ export class MongoStore implements Store {
     return (await this.failures()).countDocuments({ key, at: { $gte: since } });
   }
 
+  private async credentials(): Promise<Collection<{ _id: string; entry: string; seed: string; changedAt: Date }>> {
+    return (await this.database()).collection("admin_credentials");
+  }
+  private async resetTokens(): Promise<Collection<{ _id: string; email: string; expiresAt: Date }>> {
+    return (await this.database()).collection("reset_tokens");
+  }
+  async getCredential(email: string): Promise<Credential | null> {
+    const row = await (await this.credentials()).findOne({ _id: email });
+    return row ? { email, entry: row.entry, seed: row.seed, changedAt: row.changedAt } : null;
+  }
+  async setCredential({ email, entry, seed, changedAt }: Credential) {
+    await (await this.credentials()).updateOne({ _id: email }, { $set: { entry, seed, changedAt } }, { upsert: true });
+    await (await this.resetTokens()).deleteMany({ email });
+  }
+  async addResetToken(tokenHash: string, email: string, expiresAt: Date) {
+    const col = await this.resetTokens();
+    await col.deleteMany({ expiresAt: { $lte: new Date() } });
+    await col.insertOne({ _id: tokenHash, email, expiresAt });
+  }
+  async takeResetToken(tokenHash: string, now: Date) {
+    // Find and delete in one step, so two requests with the same link cannot both succeed.
+    const row = await (await this.resetTokens()).findOneAndDelete({ _id: tokenHash });
+    return row && row.expiresAt > now ? row.email : null;
+  }
+
   async getContent(name: string): Promise<ContentDoc | null> {
     const row = await (await this.contentCol()).findOne({ _id: name });
     return row ? { name, data: row.data, updatedAt: row.updatedAt, updatedBy: row.updatedBy } : null;
@@ -151,7 +176,7 @@ export class MongoStore implements Store {
   }
 
   async listRevisions(name: string, limit: number, skip = 0): Promise<ContentDoc[]> {
-    const rows = await (await this.revisionCol()).find({ name }).sort({ savedAt: -1 }).skip(skip).limit(limit).toArray();
+    const rows = await (await this.revisionCol()).find({ name }).sort({ savedAt: -1, updatedAt: -1 }).skip(skip).limit(limit).toArray();
     return rows.map((r) => ({ name, data: r.data, updatedAt: r.updatedAt, updatedBy: r.updatedBy }));
   }
   async countRevisions(name: string) {

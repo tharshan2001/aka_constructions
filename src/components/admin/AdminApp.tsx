@@ -15,14 +15,17 @@ import { api, ApiError } from "@/lib/admin-api";
 import { getToken, onSignedOut } from "@/lib/admin-session";
 import { withBase } from "@/lib/asset";
 import { AppSidebar } from "./AppSidebar";
+import { ChangePassword } from "./ChangePassword";
 import { ContentEditor } from "./ContentEditor";
+import { ForgotPassword } from "./ForgotPassword";
 import { LeadsPanel } from "./LeadsPanel";
 import { LoginForm } from "./LoginForm";
 import { MediaLibrary } from "./MediaLibrary";
 import { PageFrame } from "./PageHeader";
 import { Overview } from "./Overview";
+import { ResetPassword } from "./ResetPassword";
 import { isDirty, setDirty } from "./dirty";
-import { SECTIONS, SETTINGS_PARTS, hrefFor, parseHash, type View } from "./nav";
+import { SECTIONS, SETTINGS_PARTS, hrefFor, parseHash, resetToken, type View } from "./nav";
 import { useDashboard } from "./useDashboard";
 
 function subscribe(onChange: () => void) {
@@ -38,7 +41,8 @@ export function AdminApp() {
   const [email, setEmail] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   // "checking" while we ask the server whether a saved token still works, "login" to show the sign-in screen.
-  const [phase, setPhase] = useState<"checking" | "login" | "in">("checking");
+  const [phase, setPhase] = useState<"checking" | "login" | "forgot" | "in">("checking");
+  const [typedEmail, setTypedEmail] = useState("");
   const [notice, setNotice] = useState<string | undefined>();
   const hash = useHash();
   const view = useMemo(() => parseHash(hash), [hash]);
@@ -88,6 +92,36 @@ export function AdminApp() {
     return () => clearInterval(timer);
   }, [view]);
 
+  const enter = (who: string) => {
+    setNotice(undefined);
+    setEmail(who);
+    setPhase("in");
+  };
+
+  const reset = resetToken(hash);
+  if (reset) {
+    // Leaving also takes the used link out of the address bar.
+    const leave = (next: () => void) => {
+      window.history.replaceState(null, "", hrefFor({ kind: "overview" }));
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      next();
+    };
+    return (
+      <ResetPassword
+        key={reset}
+        token={reset}
+        onSignedIn={(who) => leave(() => enter(who))}
+        onAskAgain={() => leave(() => setPhase("forgot"))}
+        onSignIn={(message) =>
+          leave(() => {
+            setNotice(message);
+            setPhase("login");
+          })
+        }
+      />
+    );
+  }
+
   if (problem) {
     return (
       <main className="mx-auto grid max-w-lg gap-4 px-4 py-16">
@@ -104,14 +138,17 @@ export function AdminApp() {
     return (
       <LoginForm
         notice={notice}
-        onSignedIn={(who) => {
+        onSignedIn={enter}
+        onForgot={(typed) => {
           setNotice(undefined);
-          setEmail(who);
-          setPhase("in");
+          setTypedEmail(typed);
+          setPhase("forgot");
         }}
       />
     );
   }
+
+  if (phase === "forgot") return <ForgotPassword initialEmail={typedEmail} onBack={() => setPhase("login")} />;
 
   const signedIn = email !== null;
   const newLeads = data.leadCounts?.new ?? 0;
@@ -148,6 +185,11 @@ export function AdminApp() {
                   {view.kind === "media" && (
                     <PageFrame scroll={false} title="Images" description="Photos you upload here can be used in any image field. A photo shows on the website as soon as you save the page that uses it.">
                       <MediaLibrary />
+                    </PageFrame>
+                  )}
+                  {view.kind === "account" && (
+                    <PageFrame title="Change password" description="Choose a new password for your dashboard sign-in. Other devices are signed out when you save.">
+                      <ChangePassword email={email} />
                     </PageFrame>
                   )}
                   {view.kind === "content" && <ContentEditor key={`${view.name}/${view.part ?? ""}`} name={view.name} part={view.part} data={data} />}
@@ -215,6 +257,7 @@ function titleFor(view: View) {
   if (view.kind === "overview") return "Overview";
   if (view.kind === "leads") return "Quote requests";
   if (view.kind === "media") return "Images";
+  if (view.kind === "account") return "Change password";
   if (view.part) return SETTINGS_PARTS.find((p) => p.id === view.part)?.title ?? "Settings";
   return SECTIONS.find((s) => s.name === view.name)?.title ?? "Content";
 }
