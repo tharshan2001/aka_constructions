@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MetadataRoute } from "next";
 import { projects } from "@/lib/data/projects";
+import { servicePages } from "@/lib/data/service-pages";
 import { SITE_URL } from "@/lib/site-url";
 
 export const dynamic = "force-static";
@@ -16,6 +17,7 @@ function lastSaved(): string | undefined {
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${SITE_URL}/`, lastModified: lastSaved(), changeFrequency: "monthly", priority: 1 },
+    ...servicePages.map((page) => ({ url: `${SITE_URL}/services/${page.slug}/`, changeFrequency: "monthly" as const, priority: 0.9 })),
     { url: `${SITE_URL}/projects/`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/privacy/`, changeFrequency: "yearly", priority: 0.1 },
     ...projects.map((project) => ({ url: `${SITE_URL}/projects/${project.slug}/`, changeFrequency: "yearly" as const, priority: 0.6 })),

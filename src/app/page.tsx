@@ -48,13 +48,17 @@ export default function Home() {
             {SHOW_INTERIORS && <InteriorsWipe />}
             {SHOW_BUILD_SECTIONS && <LazyHouseTimelapse />}
             <About />
-            <Process />
-            <Testimonials />
+            <div className="screen lg:!justify-start">
+              <Process />
+              <Testimonials />
+            </div>
             <GoogleReviews />
             <Faq />
-            <CtaBanner />
           </main>
-          <Footer />
+          <div className="screen lg:!justify-start">
+            <CtaBanner />
+            <Footer />
+          </div>
         </SiteProvider>
       </ContentProvider>
     </div>

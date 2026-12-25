@@ -1,33 +1,26 @@
 "use client";
 
-import { useRef } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { useContent } from "@/components/site/ContentProvider";
 import { imageSet } from "@/lib/image-set";
-import { useParallax } from "@/hooks/use-parallax";
 import { ProjectLink } from "@/components/site/ProjectLink";
 
-/** How far each card drifts per pixel of scroll. Mixed signs and sizes so neighbours move against each other. */
-const SPEEDS = [0.06, -0.08, 0.05, -0.06];
+/** What fits on one screen. The rest are one press away, on the "View all projects" page. */
+const FEATURED = 4;
 
 export function Projects() {
   const { projects } = useContent();
-  const grid = useRef<HTMLDivElement>(null);
-  useParallax(grid);
 
   return (
-    <section
-      id="projects"
-      className="overflow-x-clip bg-charcoal py-16 lg:py-28"
-    >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <section id="projects" className="screen section-pad bg-charcoal">
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mb-5 flex items-end justify-between gap-4 lg:mb-7">
           <div>
             <p className="mb-2 font-display text-xs font-bold uppercase tracking-[0.2em] text-brand">
               Featured Projects
             </p>
-            <h2 className="font-display text-3xl font-extrabold leading-tight text-white sm:text-4xl">
+            <h2 className="font-display text-2xl font-extrabold leading-tight text-white sm:text-4xl">
               Building Landmarks.
               <br />
               Creating Legacies.
@@ -35,59 +28,52 @@ export function Projects() {
           </div>
           <Link
             href="/projects/"
-            className="group inline-flex min-h-[24px] items-center gap-2 py-1 text-xs font-bold uppercase tracking-wider text-slate-300 transition-colors hover:text-brand"
+            className="group inline-flex min-h-[24px] shrink-0 items-center gap-2 py-1 text-xs font-bold uppercase tracking-wider text-slate-300 transition-colors hover:text-brand"
           >
-            View all projects
-            <Icon
-              name="arrow-right"
-              className="h-4 w-4 transition-transform group-hover:translate-x-1"
-            />
+            View all<span className="hidden sm:inline"> projects</span>
+            <Icon name="arrow-right" className="h-4 w-4 transition-transform group-hover:translate-x-1" />
           </Link>
         </div>
 
-        {/* Two big columns. Every second card sits lower, and each card drifts at its own speed as you scroll (useParallax). */}
-        <div
-          ref={grid}
-          className="grid grid-cols-1 items-start gap-10 md:grid-cols-2 lg:gap-16"
-        >
-          {projects.map((project, index) => (
-            <div
+        {/* --photo: two rows of photos share the height left under the heading. */}
+        <div className="grid grid-cols-1 gap-3 [--photo:clamp(8.5rem,calc(44svh-8.5rem),15rem)] md:grid-cols-2 lg:gap-6">
+          {projects.slice(0, FEATURED).map((project) => (
+            <ProjectLink
               key={project.id}
-              data-parallax
-              data-speed={SPEEDS[index % SPEEDS.length]}
-              className={index % 2 === 1 ? "md:mt-20" : undefined}
+              project={project}
+              className="group flex overflow-hidden rounded-xl border border-charcoal-border bg-charcoal-card text-left transition-colors duration-300 hover:border-brand/70"
             >
-              <ProjectLink project={project} className="group block w-full text-left">
-                <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-charcoal-border bg-charcoal-deep transition-colors duration-300 group-hover:border-brand/70">
-                  <img
-                    loading="lazy"
-                    decoding="async"
-                    {...imageSet(project.image)}
-                    sizes="(min-width: 1280px) 600px, (min-width: 768px) 50vw, 100vw"
-                    alt={project.title}
-                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-                  <span className="absolute left-4 top-4 rounded border border-brand/40 bg-charcoal-deep/85 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-brand backdrop-blur-md">
-                    {project.category}
-                  </span>
-                </div>
-                <div className="mt-5 flex items-baseline justify-between gap-4">
-                  <div className="min-w-0">
-                    <h3 className="font-display text-2xl font-semibold text-white transition-colors group-hover:text-brand sm:text-3xl">
-                      {project.title}
-                    </h3>
-                    <p className="mt-1 font-mono text-xs uppercase text-slate-400">
-                      {[project.area, project.timeline, project.location]
-                        .filter(Boolean)
-                        .join(" • ")}
-                    </p>
-                  </div>
-                  <span className="shrink-0 font-mono text-xs uppercase tracking-[0.16em] text-brand">
-                    View →
-                  </span>
-                </div>
-              </ProjectLink>
-            </div>
+              {/* The whole photo is always shown. A blurred copy fills the sides when it is taller than the frame. */}
+              <div className="relative aspect-[4/3] w-[42%] shrink-0 self-center overflow-hidden bg-charcoal-deep lg:aspect-auto lg:h-[var(--photo)] lg:w-[min(58%,calc(var(--photo)*1.5))]">
+                <img
+                  loading="lazy"
+                  decoding="async"
+                  {...imageSet(project.image)}
+                  sizes="(min-width: 1024px) 28vw, 42vw"
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-xl"
+                />
+                <img
+                  loading="lazy"
+                  decoding="async"
+                  {...imageSet(project.image)}
+                  sizes="(min-width: 1024px) 28vw, 42vw"
+                  alt={project.title}
+                  className="relative h-full w-full object-contain"
+                />
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 px-4 py-2 lg:gap-2 lg:px-5">
+                <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-brand">{project.category}</span>
+                <h3 className="font-display text-base font-semibold leading-tight text-white transition-colors group-hover:text-brand lg:text-xl">
+                  {project.title}
+                </h3>
+                <p className="text-xs leading-snug text-slate-400">
+                  {[project.area, project.timeline, project.location].filter(Boolean).join(" • ")}
+                </p>
+                <span className="mt-2 hidden text-xs font-bold uppercase tracking-wider text-brand lg:block">View project →</span>
+              </div>
+            </ProjectLink>
           ))}
         </div>
       </div>

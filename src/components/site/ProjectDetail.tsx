@@ -33,8 +33,8 @@ export function ProjectDetail({ id }: { id: number }) {
     <>
       <section className="relative h-[320px] bg-charcoal-deep sm:h-[420px]">
         <img {...imageSet(project.image, [640, 960, 1600])} sizes="100vw" alt={project.title} fetchPriority="high" className="h-full w-full object-cover opacity-80" />
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-charcoal-deep to-transparent px-4 pb-8 pt-24 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-7xl">
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-charcoal-deep to-transparent pb-8 pt-24">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">
               {project.category} · {project.location}
             </p>

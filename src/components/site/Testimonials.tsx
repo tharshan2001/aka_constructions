@@ -10,9 +10,9 @@ export function Testimonials() {
   const visible = Array.from({ length: 3 }, (_, index) => testimonials[(start + index) % testimonials.length]);
 
   return (
-    <section id="testimonials" className="bg-white py-16 lg:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+    <section id="testimonials" className="section-pad bg-white lg:flex lg:flex-1 lg:flex-col lg:justify-center">
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-3">
             <p className="mb-2 font-display text-xs font-bold uppercase tracking-[0.2em] text-brand-ink">
               What Our Clients Say
@@ -22,7 +22,7 @@ export function Testimonials() {
               <br />
               Proven by <span className="text-brand-ink">Results.</span>
             </h2>
-            <div className="mt-6 flex items-center gap-3">
+            <div className="mt-4 flex items-center gap-3 lg:mt-6">
               <button
                 type="button"
                 aria-label="Previous testimonial"
@@ -42,10 +42,11 @@ export function Testimonials() {
             </div>
           </div>
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3 lg:col-span-9">
-            {visible.map((testimonial) => (
+            {visible.map((testimonial, index) => (
               <figure
                 key={testimonial.name}
-                className="flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
+                // Phones show one at a time; the arrows move through the rest.
+                className={`h-full flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md ${index > 0 ? "hidden md:flex" : "flex"}`}
               >
                 <div>
                   <div className="mb-2 font-serif text-3xl leading-none text-brand-ink">“</div>

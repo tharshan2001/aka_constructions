@@ -6,6 +6,7 @@ import { Logo } from "@/components/site/Logo";
 import Link from "next/link";
 import { CookieChoice } from "@/components/site/Tracking";
 import { useContent } from "@/components/site/ContentProvider";
+import { servicePath } from "@/lib/data/service-pages";
 
 const quickLinks = [
   { label: "Home", href: "#home" },
@@ -14,15 +15,6 @@ const quickLinks = [
   { label: "Projects", href: "#projects" },
   { label: "Our Process", href: "#process" },
   { label: "Contact Us", href: "#footer" },
-];
-
-const serviceLinks = [
-  "Commercial Construction",
-  "Residential Construction",
-  "Industrial Construction",
-  "Renovation & Remodeling",
-  "Design & Build",
-  "Project Management",
 ];
 
 const companyLinks = [
@@ -41,24 +33,24 @@ const socialIcons: { key: "facebook" | "instagram" | "linkedin" | "youtube"; lab
 ];
 
 export function Footer({ base = "" }: { base?: string }) {
-  const { settings } = useContent();
+  const { settings, services } = useContent();
   const socials = socialIcons
     .map((social) => ({ ...social, href: settings.footer.social[social.key] }))
     .filter((social) => social.href);
   const to = (href: string) => (href.startsWith("#") ? `${base}${href}` : href);
   return (
     <footer id="footer" className="border-t border-charcoal-border bg-charcoal-deep text-slate-300">
-      <div className="mx-auto max-w-7xl px-4 pb-10 pt-14 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-12">
-          <div className="lg:col-span-3">
+      <div className="mx-auto max-w-7xl px-4 pb-6 pt-9 lg:pb-8 lg:pt-12 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-12 lg:gap-8">
+          <div className="col-span-2 lg:col-span-3">
             <a href={to("#home")} aria-label={`${settings.company.name} home`}>
               <Logo compact showTagline />
             </a>
-            <p className="mb-5 mt-4 max-w-xs text-xs leading-relaxed text-slate-400">
+            <p className="mb-0 mt-3 max-w-xs lg:mb-5 lg:mt-4 text-xs leading-relaxed text-slate-400">
               {settings.footer.blurb}
             </p>
             {socials.length > 0 && (
-            <div className="flex items-center gap-3 text-slate-300">
+            <div className="mt-3 flex items-center gap-3 text-slate-300 lg:mt-0">
               {socials.map((social) => (
                 <a
                   key={social.label}
@@ -76,10 +68,10 @@ export function Footer({ base = "" }: { base?: string }) {
           </div>
 
           <div className="lg:col-span-2">
-            <h3 className="mb-4 font-display text-xs font-bold uppercase tracking-wider text-white">
+            <h3 className="mb-2 lg:mb-4 font-display text-xs font-bold uppercase tracking-wider text-white">
               Quick Links
             </h3>
-            <ul className="space-y-2 text-xs text-slate-400">
+            <ul className="text-xs lg:space-y-2 text-slate-400">
               {quickLinks.map((link) => (
                 <li key={link.label}>
                   <a href={to(link.href)} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
@@ -91,25 +83,25 @@ export function Footer({ base = "" }: { base?: string }) {
           </div>
 
           <div className="lg:col-span-2">
-            <h3 className="mb-4 font-display text-xs font-bold uppercase tracking-wider text-white">
+            <h3 className="mb-2 lg:mb-4 font-display text-xs font-bold uppercase tracking-wider text-white">
               Our Services
             </h3>
-            <ul className="space-y-2 text-xs text-slate-400">
-              {serviceLinks.map((link) => (
-                <li key={link}>
-                  <a href={to("#services")} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
-                    {link}
-                  </a>
+            <ul className="text-xs lg:space-y-2 text-slate-400">
+              {services.map((service) => (
+                <li key={service.title}>
+                  <Link href={servicePath(service)} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
+                    {service.title}
+                  </Link>
                 </li>
               ))}
             </ul>
           </div>
 
           <div className="lg:col-span-2">
-            <h3 className="mb-4 font-display text-xs font-bold uppercase tracking-wider text-white">
+            <h3 className="mb-2 lg:mb-4 font-display text-xs font-bold uppercase tracking-wider text-white">
               Company
             </h3>
-            <ul className="space-y-2 text-xs text-slate-400">
+            <ul className="text-xs lg:space-y-2 text-slate-400">
               {companyLinks.map((link) => (
                 <li key={link.label}>
                   <a href={to(link.href)} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
@@ -121,7 +113,7 @@ export function Footer({ base = "" }: { base?: string }) {
           </div>
 
           <div className="lg:col-span-3">
-            <h3 className="mb-4 font-display text-xs font-bold uppercase tracking-wider text-white">
+            <h3 className="mb-2 lg:mb-4 font-display text-xs font-bold uppercase tracking-wider text-white">
               Contact Us
             </h3>
             <ul className="space-y-3 text-xs text-slate-400">
@@ -166,7 +158,7 @@ export function Footer({ base = "" }: { base?: string }) {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-charcoal-border pt-6 text-xs text-slate-400 sm:flex-row">
+        <div className="mt-6 flex flex-col items-center justify-between gap-2 lg:mt-8 lg:gap-4 border-t border-charcoal-border pt-6 text-xs text-slate-400 sm:flex-row">
           <p>{settings.company.copyright}</p>
           <div className="flex items-center gap-5">
             <CookieChoice className="min-h-[24px] py-1 transition-colors hover:text-brand" />
