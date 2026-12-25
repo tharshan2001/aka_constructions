@@ -198,3 +198,62 @@
 .tl-drift {
   animation: tl-drift linear both;
 }
+
+/* Header logo, on page open: the mark eases in, each letter of "AKA" slides up out of a mask, the orange rule draws across, then the name settles in. */
+@keyframes aka-mark {
+  from { opacity: 0; transform: translateY(6px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes aka-slide {
+  from { transform: translateY(108%); }
+  to { transform: none; }
+}
+@keyframes aka-line {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes aka-sub {
+  from { opacity: 0; transform: translateY(4px); letter-spacing: 0.3em; }
+  to { opacity: 1; transform: none; letter-spacing: inherit; }
+}
+.aka-mark {
+  animation: aka-mark 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.aka-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.aka-letter {
+  display: inline-block;
+  animation: aka-slide 1000ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.aka-rule {
+  position: relative;
+  border-top-color: transparent;
+}
+.aka-rule::before {
+  content: "";
+  position: absolute;
+  inset: -2px 0 auto 0;
+  height: 2px;
+  background: rgb(var(--accent-rgb));
+  transform-origin: left;
+  animation: aka-line 900ms cubic-bezier(0.65, 0, 0.35, 1) 450ms both;
+}
+.aka-sub {
+  display: block;
+  animation: aka-sub 900ms cubic-bezier(0.16, 1, 0.3, 1) 800ms both;
+}
+.aka-tag {
+  animation: aka-fade 900ms cubic-bezier(0.16, 1, 0.3, 1) 1100ms both;
+}
+@keyframes aka-fade {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aka-mark, .aka-letter, .aka-rule::before, .aka-sub, .aka-tag { animation: none; }
+}

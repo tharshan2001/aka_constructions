@@ -100,6 +100,7 @@ export const projectJsonLd = (project: Project, companyName: string) => ({
   "@type": "BreadcrumbList",
   itemListElement: [
     { "@type": "ListItem", position: 1, name: companyName, item: `${SITE_URL}/` },
-    { "@type": "ListItem", position: 2, name: project.title, item: `${SITE_URL}/projects/${project.slug}/` },
+    { "@type": "ListItem", position: 2, name: "Projects", item: `${SITE_URL}/projects/` },
+    { "@type": "ListItem", position: 3, name: project.title, item: `${SITE_URL}/projects/${project.slug}/` },
   ],
 });
