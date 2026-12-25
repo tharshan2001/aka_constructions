@@ -48,10 +48,8 @@ export function Logo({ compact = false, showTagline = false, animate = false }: 
             {animate ? <span className="aka-sub">{second}</span> : second}
           </span>
         )}
-        {(showTagline || animate) && (
-          <span className={`${animate ? "aka-tag " : ""}mt-1.5 block text-[0.5rem] uppercase ${animate ? "tracking-[0.1em] min-[360px]:tracking-[0.18em] sm:tracking-[0.3em]" : "tracking-[0.3em]"} text-slate-300`}>
-            {settings.company.tagline}
-          </span>
+        {showTagline && (
+          <span className="mt-1.5 block text-[0.5rem] uppercase tracking-[0.3em] text-slate-300">{settings.company.tagline}</span>
         )}
       </span>
     </span>

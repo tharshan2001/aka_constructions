@@ -276,13 +276,6 @@
   display: block;
   animation: aka-sub 900ms cubic-bezier(0.16, 1, 0.3, 1) 800ms both;
 }
-.aka-tag {
-  animation: aka-fade 900ms cubic-bezier(0.16, 1, 0.3, 1) 1100ms both;
-}
-@keyframes aka-fade {
-  from { opacity: 0; transform: translateY(3px); }
-  to { opacity: 1; transform: none; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .aka-mark, .aka-letter, .aka-rule::before, .aka-sub, .aka-tag { animation: none; }
+  .aka-mark, .aka-letter, .aka-rule::before, .aka-sub { animation: none; }
 }
