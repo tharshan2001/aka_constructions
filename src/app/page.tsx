@@ -17,7 +17,8 @@ import { SiteProvider } from "@/components/site/SiteProvider";
 import { StatsStrip } from "@/components/site/StatsStrip";
 import { Testimonials } from "@/components/site/Testimonials";
 import { faq } from "@/lib/data/faq";
-import { faqJsonLd, jsonLdHtml } from "@/lib/seo";
+import { settings } from "@/lib/data/settings";
+import { faqJsonLd, jsonLdHtml, websiteJsonLd } from "@/lib/seo";
 
 // The pinned 3D build sequence and the "How a build unfolds" timelapse are hidden for now. Their code is kept;
 // set this to true to show both again.
@@ -33,6 +34,7 @@ export default function Home() {
   if (MAINTENANCE_MODE) return <Maintenance />;
   return (
     <div className="site-root min-h-screen bg-white">
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(websiteJsonLd(settings))} />
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(faqJsonLd(faq))} />
       <ContentProvider>
         <SiteProvider>

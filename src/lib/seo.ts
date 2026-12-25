@@ -51,12 +51,27 @@ export function mapPin(link: string) {
   return m && { "@type": "GeoCoordinates", latitude: Number(m[1]), longitude: Number(m[2]) };
 }
 
-/** The company's name on its Google Business Profile, so both are understood as one business. */
-const GOOGLE_PROFILE_NAME = "AKA Construction (PVT LTD)";
+/** The same business under the names on its Google Business Profile and its Instagram page. Many companies abroad are also called AKA. */
+const OTHER_NAMES = ["AKA Construction (PVT LTD)", "AKA Constructions (PVT LTD)"];
+const INSTAGRAM = "https://www.instagram.com/aka_constructions_group/";
+
+/** The name Google shows above the page title in its results. */
+export const websiteJsonLd = (settings: Settings) => ({
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "@id": `${SITE_URL}/#website`,
+  name: settings.company.name,
+  alternateName: [...OTHER_NAMES, new URL(SITE_URL).hostname],
+  url: `${SITE_URL}/`,
+  inLanguage: "en-LK",
+  publisher: { "@id": `${SITE_URL}/#business` },
+});
 
 /** What Google reads to understand the business. Only facts that are also on the site. */
 export function businessJsonLd(settings: Settings, services: Service[]) {
   const profiles = Object.values(settings.footer.social).filter(Boolean);
+  if (!settings.footer.social.instagram) profiles.push(INSTAGRAM);
+  const address = postalAddress(settings.company.address);
   const hours = openingHours(settings.company.hours);
   const geo = mapPin(settings.googleReviews.profileUrl);
   return {
@@ -64,19 +79,21 @@ export function businessJsonLd(settings: Settings, services: Service[]) {
     "@type": "GeneralContractor",
     "@id": `${SITE_URL}/#business`,
     name: settings.company.name,
-    alternateName: GOOGLE_PROFILE_NAME,
+    alternateName: OTHER_NAMES,
+    disambiguatingDescription: `Construction company in ${address.addressLocality ?? "Colombo"}, Sri Lanka`,
+    ...(settings.company.tagline && { slogan: settings.company.tagline }),
     description: settings.seo.description,
     url: SITE_URL,
     logo: `${SITE_URL}/logo-full.png`,
     image: `${SITE_URL}/og-image.png`,
     telephone: settings.company.phoneHref.replace("tel:", ""),
     email: settings.company.email,
-    address: postalAddress(settings.company.address),
+    address,
     ...(hours && { openingHours: hours }),
     ...(geo && { geo }),
     areaServed: { "@type": "Country", name: "Sri Lanka" },
     ...(settings.googleReviews.profileUrl && { hasMap: settings.googleReviews.profileUrl }),
-    ...(profiles.length > 0 && { sameAs: profiles }),
+    sameAs: profiles,
     makesOffer: services.map((service) => ({
       "@type": "Offer",
       itemOffered: { "@type": "Service", name: service.title, description: service.description },
