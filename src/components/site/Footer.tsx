@@ -6,6 +6,7 @@ import { Logo } from "@/components/site/Logo";
 import Link from "next/link";
 import { CookieChoice } from "@/components/site/Tracking";
 import { useContent } from "@/components/site/ContentProvider";
+import { COMPANY_NUMBER, LEGAL_NAME } from "@/lib/data/legal";
 import { servicePath } from "@/lib/data/service-pages";
 
 const quickLinks = [
@@ -159,7 +160,12 @@ export function Footer({ base = "" }: { base?: string }) {
         </div>
 
         <div className="mt-6 flex flex-col items-center justify-between gap-2 lg:mt-8 lg:gap-4 border-t border-charcoal-border pt-6 text-xs text-slate-400 sm:flex-row">
-          <p>{settings.company.copyright}</p>
+          <p className="text-center sm:text-left">
+            {settings.company.copyright}{" "}
+            <span className="block lg:ml-2 lg:inline">
+              Registered as {LEGAL_NAME}, No. {COMPANY_NUMBER}
+            </span>
+          </p>
           <div className="flex items-center gap-5">
             <CookieChoice className="min-h-[24px] py-1 transition-colors hover:text-brand" />
             <Link href="/privacy/" className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">

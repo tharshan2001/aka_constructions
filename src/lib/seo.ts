@@ -1,4 +1,5 @@
 import type { FaqItem } from "@/lib/data/faq";
+import { COMPANY_NUMBER, LEGAL_NAME } from "@/lib/data/legal";
 import type { Project } from "@/lib/data/projects";
 import type { ServicePage } from "@/lib/data/service-pages";
 import type { Service } from "@/lib/data/services";
@@ -80,7 +81,9 @@ export function businessJsonLd(settings: Settings, services: Service[]) {
     "@type": "GeneralContractor",
     "@id": `${SITE_URL}/#business`,
     name: settings.company.name,
+    legalName: LEGAL_NAME,
     alternateName: OTHER_NAMES,
+    identifier: { "@type": "PropertyValue", name: "Sri Lanka company registration number", value: COMPANY_NUMBER },
     disambiguatingDescription: `Construction company in ${address.addressLocality ?? "Colombo"}, Sri Lanka`,
     ...(settings.company.tagline && { slogan: settings.company.tagline }),
     description: settings.seo.description,
