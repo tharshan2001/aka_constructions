@@ -1,4 +1,4 @@
-import { BarChart3, Building2, CircleHelp, Contact, Info, ListChecks, Mail, Megaphone, MessageSquareQuote, PanelTop, Search, Star, Wrench, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, Building2, CircleHelp, Contact, Info, ListChecks, Mail, Megaphone, MessageSquareQuote, PanelTop, Search, Star, Wrench, type LucideIcon } from "lucide-react";
 
 export type Section = "settings" | "services" | "projects" | "stats" | "process" | "testimonials" | "faq";
 
@@ -12,7 +12,7 @@ export const SECTIONS: { name: Section; title: string; description: string; icon
 ];
 
 /** One saved document (`settings`) is edited as several small pages, each showing only some of its top-level fields. */
-export type SettingsPart = "company" | "hero" | "about" | "cta" | "seo" | "reviews" | "forms";
+export type SettingsPart = "company" | "hero" | "about" | "cta" | "seo" | "reviews" | "forms" | "tracking";
 
 export const SETTINGS_PARTS: { id: SettingsPart; title: string; description: string; icon: LucideIcon; keys: string[] }[] = [
   { id: "company", title: "Company details", description: "Name, address, phone, email, opening hours and the footer text.", icon: Contact, keys: ["company", "footer"] },
@@ -22,6 +22,7 @@ export const SETTINGS_PARTS: { id: SettingsPart; title: string; description: str
   { id: "seo", title: "Search listing", description: "The title and description people see on Google.", icon: Search, keys: ["seo"] },
   { id: "reviews", title: "Google reviews", description: "Reviews copied from your Google profile, shown below the testimonials.", icon: Star, keys: ["googleReviews"] },
   { id: "forms", title: "Contact form", description: "Where quote requests are sent and who is told about them.", icon: Mail, keys: ["forms"] },
+  { id: "tracking", title: "Visitor tracking", description: "IDs for heatmaps (Microsoft Clarity) and Facebook ads (Meta Pixel). Leave a box empty to keep that tool off. Visitors are asked before anything starts.", icon: Activity, keys: ["tracking"] },
 ];
 
 export type View =

@@ -17,7 +17,7 @@ If you see "You are not signed in, or your email is not on the editors list", as
 - Requests are deleted automatically after 12 months. Download first if you want to keep them.
 
 ### 2. Change the website text (Website content)
-Pick a page in the sidebar. **Company & pages** is split into small pages: Company details, Homepage banner, About us, Call to action, Search listing, Google reviews and Contact form. Below them are Services, Projects, Statistics, Our process, Testimonials and Questions & answers. Google reviews are copied in by hand; see [google-reviews.md](google-reviews.md). Each settings page shows only its own fields; saving one never touches the others.
+Pick a page in the sidebar. **Company & pages** is split into small pages: Company details, Homepage banner, About us, Call to action, Search listing, Google reviews, Contact form and Visitor tracking (see [analytics.md](analytics.md)). Below them are Services, Projects, Statistics, Our process, Testimonials and Questions & answers. Google reviews are copied in by hand; see [google-reviews.md](google-reviews.md). Each settings page shows only its own fields; saving one never touches the others.
 - Edit, then **Save** (or press Ctrl/Cmd + S). The change is on the website within seconds.
 - **Discard** throws away unsaved edits. **History** lists earlier saved versions; restoring one is saved as a
   new version, so you can undo it.

@@ -3,6 +3,8 @@
 import { Icon } from "@/components/icons";
 import type { IconName } from "@/components/icons";
 import { Logo } from "@/components/site/Logo";
+import Link from "next/link";
+import { CookieChoice } from "@/components/site/Tracking";
 import { useContent } from "@/components/site/ContentProvider";
 
 const quickLinks = [
@@ -166,6 +168,12 @@ export function Footer({ base = "" }: { base?: string }) {
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-charcoal-border pt-6 text-xs text-slate-400 sm:flex-row">
           <p>{settings.company.copyright}</p>
+          <div className="flex items-center gap-5">
+            <CookieChoice className="min-h-[24px] py-1 transition-colors hover:text-brand" />
+            <Link href="/privacy/" className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
+              Privacy
+            </Link>
+          </div>
         </div>
       </div>
     </footer>
