@@ -70,7 +70,10 @@ Good to know:
 
 - The screen gives the same answer for every address, so it never reveals who is an editor. If no email arrives,
   look for `reset email failed` in the Worker's logs: usually the address is not verified yet.
-- Limits: 3 emails per editor and 6 requests per network address in an hour.
+- Limits: 3 emails per editor in 30 minutes and 6 requests per network address in an hour. When the first one is
+  reached, the links already in the inbox still work.
+- Someone guessing passwords for an editor's address can use up its sign-in tries (20 in 15 minutes). A reset link
+  still gets the editor in: it signs them in directly.
 - Only a hash of each link is stored (`reset_tokens`). Neither collection is part of the nightly backup.
 - Links always point to `ADMIN_URL` in `backend/wrangler.jsonc`. Change it if the site moves.
 - After a reset or a change, the editor gets a "your password was changed" email.

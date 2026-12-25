@@ -69,7 +69,12 @@ export const api = {
   },
   /** Emails a reset link. Succeeds for unknown addresses too, on purpose. */
   forgotPassword: (email: string) => request<{ ok: true }>("/password/forgot", send("POST", { email })),
-  resetPassword: (token: string, password: string) => request<{ email: string }>("/password/reset", send("POST", { token, password })).then((r) => r.email),
+  /** Also signs in. `signedIn` is false in the rare case that only the password was changed. */
+  resetPassword: async (token: string, password: string) => {
+    const result = await request<{ email: string; token: string | null; expiresAt: number | null }>("/password/reset", send("POST", { token, password }));
+    if (result.token && result.expiresAt) saveToken(result.token, result.expiresAt);
+    return { email: result.email, signedIn: !!result.token };
+  },
   /** Every other session ends; this browser keeps working with the new token. */
   changePassword: async (current: string, password: string) => {
     const result = await request<{ token: string; expiresAt: number }>("/password", send("POST", { current, password }));

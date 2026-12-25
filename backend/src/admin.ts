@@ -15,7 +15,7 @@ import { pageParams } from "./paging";
 import { sendPasswordChanged, sendResetLink } from "./password-email";
 import { purgePublicContent } from "./public-content";
 import type { Env } from "./env";
-import { allowedOrigin, hashIp } from "./spam";
+import { allowedOrigin, clientNetwork, hashIp } from "./spam";
 import { ConflictError, createStore, type Lead, type Store } from "./store";
 
 type Vars = { email: string; store: Store };
@@ -71,7 +71,7 @@ admin.post("/login", async (c) => {
 
   const store = createStore(c.env);
   try {
-    const ipKey = `ip:${await hashIp(c.req.header("cf-connecting-ip") ?? "unknown", salt)}`;
+    const ipKey = `ip:${await hashIp(clientNetwork(c), salt)}`;
     const emailKey = `email:${await hashIp(email, salt)}`;
     const since = new Date(Date.now() - LOGIN_WINDOW_MS);
     if ((await store.countLoginFailures(ipKey, since)) >= LOGIN_MAX_PER_IP || (await store.countLoginFailures(emailKey, since)) >= LOGIN_MAX_PER_EMAIL) {
@@ -119,7 +119,7 @@ admin.post("/password/forgot", async (c) => {
   try {
     const now = new Date();
     const since = new Date(now.getTime() - RESET_WINDOW_MS);
-    const ipKey = `reset-ip:${await hashIp(c.req.header("cf-connecting-ip") ?? "unknown", salt)}`;
+    const ipKey = `reset-ip:${await hashIp(clientNetwork(c), salt)}`;
     if ((await store.countLoginFailures(ipKey, since)) >= RESET_MAX_PER_IP) {
       return c.json({ ok: false, error: "rate_limited", message: "Too many requests. Wait an hour and try again.", retryAfterSeconds: RESET_WINDOW_MS / 1000 }, 429);
     }
@@ -127,7 +127,9 @@ admin.post("/password/forgot", async (c) => {
 
     work = (async () => {
       const emailKey = `reset-email:${await hashIp(email, salt)}`;
-      if (!isEditor(c.env, email) || (await store.countLoginFailures(emailKey, since)) >= RESET_MAX_PER_EMAIL) return;
+      if (!isEditor(c.env, email)) return;
+      // Counted over a link's lifetime: when this limit is reached, the editor's inbox still holds a link that works.
+      if ((await store.countLoginFailures(emailKey, new Date(now.getTime() - RESET_LINK_MS))) >= RESET_MAX_PER_EMAIL) return;
       await store.recordLoginFailure(emailKey, now);
       const token = newResetToken();
       await store.addResetToken(await hashResetToken(token), email, new Date(now.getTime() + RESET_LINK_MS));
@@ -155,7 +157,7 @@ admin.post("/password/reset", async (c) => {
   let work: Promise<unknown> = Promise.resolve();
   try {
     const now = new Date();
-    const ipKey = `reset-try:${await hashIp(c.req.header("cf-connecting-ip") ?? "unknown", salt)}`;
+    const ipKey = `reset-try:${await hashIp(clientNetwork(c), salt)}`;
     if ((await store.countLoginFailures(ipKey, new Date(now.getTime() - LOGIN_WINDOW_MS))) >= LOGIN_MAX_PER_IP) return c.json(TOO_MANY, 429);
 
     const email = token && token.length <= 200 ? await store.takeResetToken(await hashResetToken(token), now) : null;
@@ -164,7 +166,10 @@ admin.post("/password/reset", async (c) => {
       return c.json({ ok: false, error: "bad_link", message: "This link has expired or was already used. Ask for a new one." }, 400);
     }
     work = sendPasswordChanged(c.env, email);
-    return c.json({ ok: true, email });
+    // Signs the editor in here, not through /login: someone guessing passwords can use up that limit for their address,
+    // and this must still let them in.
+    const session = await createSession(c.env, store, email);
+    return c.json({ ok: true, email, token: session?.token ?? null, expiresAt: session?.expiresAt ?? null });
   } finally {
     await defer(c, work.then(() => store.close()));
   }

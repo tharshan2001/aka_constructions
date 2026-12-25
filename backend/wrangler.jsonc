@@ -16,6 +16,12 @@
   // Password emails for the dashboard. The sender's domain must be set up under Email Sending in Cloudflare; on the free
   // plan each editor's address must also be a verified destination address. See docs/admin-login.md.
   "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["dashboard@akabuilders.lk"] }],
+  // Free request counters, per visitor and minute. API_LIMIT covers every call that reaches this code (cached answers do
+  // not); FORM_LIMIT covers sign-in, password reset and the quote form. The ids only need to be unique in this account.
+  "ratelimits": [
+    { "name": "API_LIMIT", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
+    { "name": "FORM_LIMIT", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+  ],
   "vars": {
     "EMAIL_FROM": "dashboard@akabuilders.lk",
     "ADMIN_URL": "https://akabuilders.lk/manage/",

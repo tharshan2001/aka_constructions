@@ -84,6 +84,9 @@ export const publicMedia = new Hono<{ Bindings: Env }>();
 publicMedia.get("/:name", async (c) => {
   const name = c.req.param("name");
   if (!NAME.test(name)) return c.notFound();
+  // Each "?x=1" would be a separate cached copy, read from the database again. Pictures have one address only.
+  const url = new URL(c.req.url);
+  if (url.search) return c.redirect(url.pathname, 301);
   const store = createStore(c.env);
   try {
     const file = await store.getMedia(name);

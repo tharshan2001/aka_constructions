@@ -98,6 +98,12 @@ describe("forgotten password", () => {
     for (let i = 0; i < 8; i++) expect((await post("/password/reset", { token: `guess${i}`, password: NEW })).status).toBe(400);
     expect((await post("/password/reset", { token: "guess", password: NEW })).status).toBe(429);
   });
+  it("lets the editor back in even while someone is blocking their sign-in with wrong guesses", async () => {
+    for (let i = 0; i < 20; i++) await post("/login", { email: "ed@aka.test", password: "guess" }, { ip: `198.51.100.${i}` });
+    expect((await login(OLD)).status).toBe(429);
+    const { body } = await post("/password/reset", { token: await askForLink(), password: NEW });
+    expect(await me(body.token)).toBe(200);
+  });
   it("refuses requests from another site", async () => {
     expect((await post("/password/forgot", { email: "ed@aka.test" }, { origin: "https://evil.test" })).status).toBe(403);
     expect((await post("/password/reset", { token: "x", password: NEW }, { origin: "https://evil.test" })).status).toBe(403);

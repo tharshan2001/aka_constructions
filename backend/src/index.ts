@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { makeQuoteSchema } from "../../shared/quote-schema.mjs";
 import services from "../../content/services.json";
@@ -7,7 +8,7 @@ import { publicMedia } from "./media";
 import { publicContent } from "./public-content";
 import { runBackup } from "./backup";
 import type { Env } from "./env";
-import { allowedOrigin, hashIp, safeEqual, verifyTurnstile } from "./spam";
+import { allowedOrigin, clientNetwork, hashIp, safeEqual, throttle, verifyTurnstile } from "./spam";
 import { createStore, type Store } from "./store";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -15,6 +16,8 @@ const quoteSchema = makeQuoteSchema(services.items.map((s) => s.title));
 
 const MAX_BODY_BYTES = 10_000;
 const RATE_LIMIT_PER_HOUR = 5;
+/** Far above a real busy day. It stops a botnet from filling the free database (512 MB) with junk requests. */
+const MAX_LEADS_PER_DAY = 500;
 const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
 
 /** Run cleanup after the response is sent (Workers), or inline when there is no ExecutionContext (tests). */
@@ -44,6 +47,14 @@ app.use(
   }),
 );
 
+app.use("/api/*", throttle("API_LIMIT"));
+
+// Anyone can call these without signing in, so they get a tighter limit and may only send a small body.
+for (const path of ["/api/quote", "/api/admin/login", "/api/admin/password/forgot", "/api/admin/password/reset"]) {
+  app.use(path, throttle("FORM_LIMIT"));
+  app.use(path, bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ ok: false, error: "too_large" }, 413) }));
+}
+
 app.route("/api/admin", admin);
 app.route("/api/content", publicContent);
 app.route("/api/media", publicMedia);
@@ -53,9 +64,6 @@ app.get("/api/health", (c) => c.json({ ok: true, store: c.env.STORE === "memory"
 app.post("/api/quote", async (c) => {
   const origin = c.req.header("origin");
   if (origin && !allowedOrigin(origin, c.env)) return c.json({ ok: false, error: "forbidden" }, 403);
-
-  const declared = Number(c.req.header("content-length") ?? 0);
-  if (declared > MAX_BODY_BYTES) return c.json({ ok: false, error: "too_large" }, 413);
 
   let raw: Record<string, unknown>;
   try {
@@ -90,7 +98,7 @@ app.post("/api/quote", async (c) => {
   let store: Store | null = null;
   try {
     store = createStore(c.env);
-    const ipHash = await hashIp(ip, salt);
+    const ipHash = await hashIp(clientNetwork(c), salt);
     const now = new Date();
 
     if ((await store.countRecentLeads(ipHash, new Date(now.getTime() - 60 * 60 * 1000))) >= RATE_LIMIT_PER_HOUR) {
@@ -99,6 +107,10 @@ app.post("/api/quote", async (c) => {
     // Same number twice in a few minutes is a double click or a retry: succeed without a second lead.
     if (await store.hasRecentLead(parsed.data.phone, new Date(now.getTime() - DUPLICATE_WINDOW_MS))) {
       return c.json({ ok: true }, 201);
+    }
+    if ((await store.countLeadsSince(new Date(now.getTime() - 24 * 60 * 60 * 1000))) >= MAX_LEADS_PER_DAY) {
+      console.error("quote refused: daily limit for all visitors reached");
+      return c.json({ ok: false, error: "unavailable" }, 503);
     }
     await store.addLead({ ...parsed.data, ipHash, status: "new", createdAt: now });
     return c.json({ ok: true }, 201);

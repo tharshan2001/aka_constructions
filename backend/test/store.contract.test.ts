@@ -110,6 +110,8 @@ describe.each(makers)("Store contract: %s", (_name, make) => {
     await store.addLead(lead({ ipHash: "ipX", phone: "0711111111" }));
     expect(await store.countRecentLeads("ipX", new Date(Date.now() - 60_000))).toBe(1);
     expect(await store.countRecentLeads("ipX", new Date(Date.now() + 1000))).toBe(0);
+    expect(await store.countLeadsSince(new Date(Date.now() - 60_000))).toBeGreaterThanOrEqual(1);
+    expect(await store.countLeadsSince(new Date(Date.now() + 1000))).toBe(0);
     expect(await store.hasRecentLead("0711111111", new Date(Date.now() - 60_000))).toBe(true);
     expect(await store.hasRecentLead("0700000000", new Date(Date.now() - 60_000))).toBe(false);
   });

@@ -45,6 +45,9 @@ export class MemoryStore implements Store {
     lead.note = note;
     return true;
   }
+  async countLeadsSince(since: Date) {
+    return this.leads.filter((l) => l.createdAt >= since).length;
+  }
   async countRecentLeads(ipHash: string, since: Date) {
     return this.leads.filter((l) => l.ipHash === ipHash && l.createdAt >= since).length;
   }

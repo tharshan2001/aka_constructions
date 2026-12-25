@@ -21,12 +21,9 @@ export function ResetPassword({ token, onSignedIn, onAskAgain, onSignIn }: { tok
     setBusy(true);
     setError(null);
     try {
-      const email = await api.resetPassword(token, password);
-      try {
-        onSignedIn(await api.login(email, password));
-      } catch {
-        onSignIn("Your password was changed. Sign in with the new one.");
-      }
+      const { email, signedIn } = await api.resetPassword(token, password);
+      if (signedIn) onSignedIn(email);
+      else onSignIn("Your password was changed. Sign in with the new one.");
     } catch (problem) {
       setBadLink(problem instanceof ApiError && problem.code === "bad_link");
       setError(problem instanceof Error ? problem.message : "Something went wrong. Try again.");

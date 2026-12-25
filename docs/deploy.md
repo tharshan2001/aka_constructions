@@ -124,6 +124,14 @@ Where to read next: `docs/admin-login.md` (sign-in), `docs/dashboard-guide.md` (
 - **Rotation:** rotate the Cloudflare token yearly, and the Atlas password on any staff change.
 
 ## Limits to know (free tiers)
+- **What happens at a limit: the service pauses, nobody is charged.** This holds as long as nobody upgrades a plan.
+  Keep Cloudflare Workers on **Free** and the Atlas cluster on **Free (M0)**, and do not turn on Workers Paid, R2,
+  Images, Argo, Load Balancing or Atlas auto-scaling. On Workers Paid an attacker's traffic would be billed.
+- If the Worker's daily limit is used up, it answers with an error until 00:00 UTC (05:30 in Sri Lanka). The website
+  itself stays up because it is static files. The quote form, the dashboard and photos uploaded in the dashboard stop.
+  Answers from Cloudflare's cache and refused (429) calls count towards that limit too.
+- Flood limits (`backend/wrangler.jsonc`, free): 120 API calls and 10 form posts a minute per visitor, counted per
+  Cloudflare location. The database adds exact limits, and at most 500 quote requests a day in total.
 - Cloudflare Pages: 500 builds a month and 1 concurrent build on the free plan. I could not confirm whether
   deploys uploaded from GitHub Actions count against that, so keep deploys to merges.
 - Workers free: 100,000 requests a day, 10 ms CPU per request. The bundle is about 363 KiB

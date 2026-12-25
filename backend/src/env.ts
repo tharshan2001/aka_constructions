@@ -1,4 +1,9 @@
+type RateLimiter = { limit(options: { key: string }): Promise<{ success: boolean }> };
+
 export type Env = {
+  /** Cloudflare's request counters (`ratelimits` in wrangler.jsonc): everything, and public forms. Unset = not limited here. */
+  API_LIMIT?: RateLimiter;
+  FORM_LIMIT?: RateLimiter;
   /** Comma-separated browser origins allowed to call the API. */
   ALLOWED_ORIGINS: string;
   /** MongoDB connection string (secret). Use a least-privilege user. */
