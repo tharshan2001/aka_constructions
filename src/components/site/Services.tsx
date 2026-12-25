@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { useSite } from "@/components/site/SiteProvider";
 import { useContent } from "@/components/site/ContentProvider";
+import { servicePath } from "@/lib/data/service-pages";
 
 export function Services() {
   const { services } = useContent();
@@ -17,8 +19,8 @@ export function Services() {
               What we execute
             </p>
             <h2 className="font-display text-2xl font-extrabold leading-tight text-charcoal sm:text-4xl">
-              Construction Solutions Built Around{" "}
-              <span className="text-brand-ink">You</span>
+              Construction Services in{" "}
+              <span className="text-brand-ink">Colombo</span>
             </h2>
             <p className="mt-2 text-sm leading-snug text-slate-600 sm:mt-4 sm:leading-relaxed sm:text-base">
               From our Colombo office, we provide end-to-end construction
@@ -39,10 +41,9 @@ export function Services() {
 
           <div className="grid grid-cols-2 gap-2.5 sm:gap-5 md:grid-cols-3 lg:col-span-8">
             {services.map((service, index) => (
-              <button
+              <Link
                 key={service.title}
-                type="button"
-                onClick={() => openQuote(service.title)}
+                href={servicePath(service)}
                 className="group flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 text-left sm:p-5 lg:min-h-[29svh] shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-brand/60 hover:shadow-xl"
               >
                 <div>
@@ -63,13 +64,13 @@ export function Services() {
                   </p>
                 </div>
                 <div className="mt-5 hidden items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-ink sm:flex">
-                  Get a quote
+                  Learn more
                   <Icon
                     name="arrow-right"
                     className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1"
                   />
                 </div>
-              </button>
+              </Link>
             ))}
           </div>
         </div>

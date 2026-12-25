@@ -6,6 +6,7 @@ import { Logo } from "@/components/site/Logo";
 import Link from "next/link";
 import { CookieChoice } from "@/components/site/Tracking";
 import { useContent } from "@/components/site/ContentProvider";
+import { servicePath } from "@/lib/data/service-pages";
 
 const quickLinks = [
   { label: "Home", href: "#home" },
@@ -14,15 +15,6 @@ const quickLinks = [
   { label: "Projects", href: "#projects" },
   { label: "Our Process", href: "#process" },
   { label: "Contact Us", href: "#footer" },
-];
-
-const serviceLinks = [
-  "Commercial Construction",
-  "Residential Construction",
-  "Industrial Construction",
-  "Renovation & Remodeling",
-  "Design & Build",
-  "Project Management",
 ];
 
 const companyLinks = [
@@ -41,7 +33,7 @@ const socialIcons: { key: "facebook" | "instagram" | "linkedin" | "youtube"; lab
 ];
 
 export function Footer({ base = "" }: { base?: string }) {
-  const { settings } = useContent();
+  const { settings, services } = useContent();
   const socials = socialIcons
     .map((social) => ({ ...social, href: settings.footer.social[social.key] }))
     .filter((social) => social.href);
@@ -95,11 +87,11 @@ export function Footer({ base = "" }: { base?: string }) {
               Our Services
             </h3>
             <ul className="text-xs lg:space-y-2 text-slate-400">
-              {serviceLinks.map((link) => (
-                <li key={link}>
-                  <a href={to("#services")} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
-                    {link}
-                  </a>
+              {services.map((service) => (
+                <li key={service.title}>
+                  <Link href={servicePath(service)} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
+                    {service.title}
+                  </Link>
                 </li>
               ))}
             </ul>

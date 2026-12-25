@@ -56,8 +56,12 @@ export function Hero() {
           <h1 className="font-display text-5xl font-extrabold uppercase leading-[1.03] tracking-tight sm:text-6xl lg:text-[4.25rem]">
             <span className="block text-white">{settings.hero.titleLine1}</span>
             <span className="block text-brand">{settings.hero.titleLine2}</span>
+            {/* The words people search for. Part of the main heading, so Google reads what the company is and where. */}
+            <span className="mt-4 block text-lg font-bold normal-case leading-snug tracking-normal text-white sm:text-xl">
+              Construction company and house builders in Colombo
+            </span>
           </h1>
-          <p className="mt-5 max-w-md text-sm leading-relaxed text-slate-300 sm:text-base">
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-300 sm:text-base">
             {settings.hero.body}
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
