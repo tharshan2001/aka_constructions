@@ -1,11 +1,14 @@
 # Website analytics
 
-What we measure, and how to set it up. Nothing here uses cookies, so no cookie banner is needed.
+What we measure, and how to set it up. Sections 1 to 3 use no cookies. Section 4 (heatmaps and the Meta Pixel) does, so
+visitors are asked first and nothing loads until they press Accept.
 
 | Question | Where to look |
 |---|---|
 | How many people visit, from where, on what device? | **Cloudflare Web Analytics** (Cloudflare dashboard) |
 | Which Google searches bring people in? | **Google Search Console** |
+| Where do people tap, scroll and give up? | **Microsoft Clarity** (heatmaps and recordings) |
+| Do Facebook and Instagram ads bring quote requests? | **Meta Events Manager** |
 | Which channel produces quote requests? | **The dashboard Overview** ("Where requests come from") and the **Found us via** column in Quote requests |
 
 ## 1. Cloudflare Web Analytics (5 minutes)
@@ -60,6 +63,28 @@ Use lowercase, and the same name every time (`facebook`, not `Facebook` and `fb`
 
 Requests received before this was added show **Not recorded**.
 
-## What is not measured
-Clicks on Call and Email, and how far people scroll. Cloudflare Web Analytics cannot count events. If you need them,
-the next step is a cookieless event tool such as Umami (free tier), which would be added to the security rules the same way.
+## 4. Heatmaps and the Meta Pixel
+
+Both are off until their ID is saved in the dashboard under **Visitor tracking**. The IDs are not secret.
+
+**Microsoft Clarity (free)**
+1. clarity.microsoft.com -> sign in -> **New project** -> name it and enter the website address.
+2. **Settings** -> **Overview** -> copy the **Project ID** (about 10 small letters and numbers). Skip its installation steps.
+3. Paste it into **Clarity id** and save.
+
+**Meta Pixel (free; you only pay for ads)**
+1. business.facebook.com/events_manager -> **Connect data** -> **Web** -> name the dataset.
+2. Copy the **Dataset ID** / **Pixel ID** (numbers only). Skip its installation steps.
+3. Paste it into **Meta pixel id** and save.
+
+What is sent, and only after Accept:
+
+| Event | When | Clarity | Meta |
+|---|---|---|---|
+| Page view | A page opens | yes | `PageView` |
+| Quote form opened | Any quote button | `QuoteOpened` | no |
+| Quote request received | The form was sent successfully | `Lead` | `Lead` |
+| Call, Email or WhatsApp pressed | Any such link | `Contact_phone`, `Contact_email`, `Contact_whatsapp` | `Contact` |
+
+The visitor's name and phone number are never sent, and the quote form is hidden in Clarity recordings. People who decline are
+not counted, so these numbers are always lower than Cloudflare's. The code is in `src/lib/tracking.ts`.

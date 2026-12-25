@@ -87,6 +87,11 @@ export const contentSchemas = {
       accessKey: z.string().default(""),
       notifyEmail: z.string().email(),
     }),
+    // Visitor tracking. Each tool stays off while its ID is empty. The strict patterns keep anything but an ID out of the page.
+    tracking: z.object({
+      clarityId: z.string().trim().default("").refine((v) => /^[a-z0-9]{0,20}$/.test(v), "must be empty or the short project ID from Clarity (small letters and numbers), not the whole code"),
+      metaPixelId: z.string().trim().default("").refine((v) => v === "" || /^\d{10,20}$/.test(v), "must be empty or the Pixel ID from Meta Events Manager (numbers only), not the whole code"),
+    }).default({ clarityId: "", metaPixelId: "" }),
   }),
 };
 

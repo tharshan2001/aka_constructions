@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { fetchFromApi, plan, run, serialize } from "../pull-content.mjs";
+import { contentSchemas } from "../../shared/content-schemas.mjs";
 import { repairSettings } from "../../shared/repair-settings.mjs";
 
 const stats = { items: [{ target: 5, label: "Homes", icon: "building" }] };
@@ -124,4 +125,13 @@ test("real edits are kept as saved", () => {
   assert.equal(fixed.seo.title, "House Builders in Colombo");
   assert.equal(fixed.company.email, "hello@akaconst.com");
   assert.deepEqual(fixed.footer.social, saved.footer.social);
+});
+
+test("tracking IDs: off by default, and only plain IDs are accepted", () => {
+  const { tracking: _removed, ...old } = committed;
+  assert.deepEqual(contentSchemas.settings.parse(old).tracking, { clarityId: "", metaPixelId: "" });
+  const ok = (tracking) => contentSchemas.settings.safeParse({ ...committed, tracking }).success;
+  assert.ok(ok({ clarityId: " abc123xyz0 ", metaPixelId: "123456789012345" }));
+  assert.ok(!ok({ clarityId: '"></script><script>', metaPixelId: "" }));
+  assert.ok(!ok({ clarityId: "", metaPixelId: "fbq('init')" }));
 });

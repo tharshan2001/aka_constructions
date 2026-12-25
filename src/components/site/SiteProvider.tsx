@@ -13,6 +13,8 @@ import { Icon } from "@/components/icons";
 import Link from "next/link";
 import type { Project } from "@/lib/data/projects";
 import { QuoteModal } from "@/components/site/QuoteModal";
+import { Tracking } from "@/components/site/Tracking";
+import { trackEvent } from "@/lib/tracking";
 import { captureAttribution } from "@/lib/attribution";
 import { imageSet } from "@/lib/image-set";
 
@@ -41,6 +43,7 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   const openQuote = useCallback((prefill = "") => {
     setQuotePrefill(prefill);
     setQuoteOpen(true);
+    trackEvent("QuoteOpened");
   }, []);
 
   const openProject = useCallback((next: Project) => setProject(next), []);
@@ -179,6 +182,7 @@ export function SiteProvider({ children }: { children: ReactNode }) {
         </div>
       )}
 
+      <Tracking />
       {quoteOpen && <QuoteModal prefill={quotePrefill} onClose={() => setQuoteOpen(false)} />}
     </SiteContext.Provider>
   );

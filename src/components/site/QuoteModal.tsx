@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { Icon } from "@/components/icons";
 import { useContent } from "@/components/site/ContentProvider";
 import { readAttribution } from "@/lib/attribution";
+import { trackEvent } from "@/lib/tracking";
 
 type Props = { prefill: string; onClose: () => void };
 type Fields = { name: string; phone: string; service: string };
@@ -139,6 +140,7 @@ export function QuoteModal({ prefill, onClose }: Props) {
         sessionStorage.removeItem(DRAFT_KEY);
       } catch {}
       setStatus("sent");
+      trackEvent("Lead");
     } catch {
       setStatus("idle");
       setSubmitError(`That didn't send. Your details are still here, so please try again, or call ${settings.company.phone}.`);
@@ -154,6 +156,7 @@ export function QuoteModal({ prefill, onClose }: Props) {
   return (
     <div
       id="quote-modal"
+      data-clarity-mask="true"
       className="fixed inset-0 z-50 flex items-end justify-center bg-charcoal-deep/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
