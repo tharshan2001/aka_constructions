@@ -22,7 +22,7 @@ export type Content = {
 /** What the page was built with. It is the first paint, and what stays if the live copy cannot be fetched. */
 const BUILT: Content = { settings, services, projects, testimonials, stats, processSteps, faq };
 
-const ContentContext = createContext<Content>(BUILT);
+export const ContentContext = createContext<Content>(BUILT);
 
 /** The website's content: the saved copy from the database once it has loaded, the built copy until then. */
 export const useContent = () => useContext(ContentContext);
@@ -31,7 +31,7 @@ const CACHE_KEY = "aka-content-v1";
 const hasItems = (value: unknown): value is { items: unknown[] } => !!value && Array.isArray((value as { items?: unknown }).items);
 
 /** Applies whichever saved sections look right. Anything missing or malformed keeps the built copy. */
-function apply(saved: Record<string, unknown>): Content {
+export function applyContent(saved: Record<string, unknown>): Content {
   const next = { ...BUILT };
   const section = (run: () => void) => {
     try {
@@ -84,7 +84,7 @@ export function ContentProvider({ children }: { children: ReactNode }) {
     (async () => {
       await Promise.resolve(); // state is set after this point, never while the effect itself is running
       const cached = readCache();
-      if (cached && !stopped) setContent(apply(cached));
+      if (cached && !stopped) setContent(applyContent(cached));
 
       const url = liveUrl();
       if (!url) return;
@@ -93,7 +93,7 @@ export function ContentProvider({ children }: { children: ReactNode }) {
         if (!response.ok) return;
         const body = (await response.json()) as { ok?: boolean; content?: Record<string, unknown> };
         if (!body.ok || !body.content || typeof body.content !== "object" || stopped) return;
-        setContent(apply(body.content));
+        setContent(applyContent(body.content));
         try {
           localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), content: body.content }));
         } catch {

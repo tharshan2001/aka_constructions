@@ -14,8 +14,8 @@ export function ProjectDetail({ id }: { id: number }) {
   const { projects } = useContent();
   const built = builtProjects.find((item) => item.id === id);
   const live = projects.find((item) => item.id === id);
-  if (!built) return null;
-  const project: Project = { ...built, ...live };
+  if (!built && !live) return null;
+  const project = { ...built, ...live } as Project;
 
   const facts: [string, string][] = (
     [

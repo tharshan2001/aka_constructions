@@ -7,9 +7,11 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { withBase } from "@/lib/asset";
-import { api, ApiError, type MediaItem, type Page } from "@/lib/admin-api";
+import { api, type MediaItem, type Page } from "@/lib/admin-api";
 import { Pager } from "./Pager";
-import { localPreviews, prepareImage } from "@/lib/image-prepare";
+import { localPreviews } from "@/lib/image-prepare";
+import { UsedIn, type PhotoUse } from "./PhotosPage";
+import { uploadPhoto, uploadProblem } from "./upload";
 
 export const previewSrc = (url: string) => localPreviews.get(url) ?? withBase(url);
 
@@ -29,8 +31,8 @@ export function Thumb({ url, className = "" }: { url: string; className?: string
 const PAGE_SIZE = 24;
 const kb = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
-/** Upload new images and browse the ones already stored. With onSelect, clicking an image picks it. */
-export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void }) {
+/** Upload new images and browse the ones already stored. With onSelect, clicking an image picks it; with `use`, each says where it is shown. */
+export function MediaLibrary({ onSelect, use }: { onSelect?: (url: string) => void; use?: PhotoUse | null }) {
   const [list, setList] = useState<Page<MediaItem> | null>(null);
   const [page, setPage] = useState(1);
   const [fetching, setFetching] = useState(false);
@@ -74,9 +76,7 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
     try {
       for (const [position, file] of list.entries()) {
         if (list.length > 1) setProgress(`Uploading photo ${position + 1} of ${list.length}…`);
-        const prepared = await prepareImage(file);
-        const result = await api.uploadMedia(prepared.blob, prepared.name);
-        localPreviews.set(result.url, URL.createObjectURL(prepared.blob));
+        const result = await uploadPhoto(file);
         last = result.url;
         if (result.existed) toast.info(`${file.name} was already uploaded, so nothing changed.`);
         else toast.success(`Uploaded ${file.name} (${kb(result.size)}).`);
@@ -86,15 +86,7 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
       setAttempt((n) => n + 1);
       if (last && onSelect && list.length === 1) onSelect(last);
     } catch (error) {
-      toast.error(
-        error instanceof ApiError && error.code === "unsupported_type"
-          ? "That file is not a JPG, PNG or WebP image."
-          : error instanceof ApiError && error.code === "too_large"
-            ? "That photo is too big (the limit is 1.5 MB after shrinking). Try a smaller one."
-            : error instanceof Error
-              ? error.message
-              : "Upload failed.",
-      );
+      toast.error(uploadProblem(error));
     } finally {
       setBusy(false);
       setProgress(null);
@@ -102,9 +94,6 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
     }
   }
 
-  // On the Images page the dropzone stays put, the photos scroll and the pager is pinned below (Ebee list-page pattern).
-  // Inside the photo picker dialog the dialog itself scrolls, so everything just flows.
-  const pinned = !onSelect;
   const pager = list && list.total > list.pageSize && (
     <Pager
       page={list.page}
@@ -119,7 +108,7 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
     />
   );
   return (
-    <div className={pinned ? "flex h-full min-h-0 flex-col gap-4" : "grid gap-4"}>
+    <div className="grid gap-4">
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -144,7 +133,7 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
 
       {problem ? (
         <Alert variant="destructive">
-          <AlertTitle>Could not load the image library</AlertTitle>
+          <AlertTitle>Could not load your photos</AlertTitle>
           <AlertDescription className="grid gap-3">
             {problem}
             <Button variant="outline" className="justify-self-start text-foreground" onClick={() => setAttempt((n) => n + 1)}>
@@ -155,11 +144,10 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
       ) : !items ? (
         <Skeleton className="h-40 w-full" aria-label="Loading images" />
       ) : items.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">No uploaded images yet.</p>
+        <p className="py-6 text-center text-sm text-muted-foreground">No uploaded photos yet.</p>
       ) : (
         <>
-        <div className={pinned ? "min-h-0 flex-1 overflow-y-auto overscroll-contain" : undefined}>
-        <ul className={`grid grid-cols-2 gap-3 transition-opacity sm:grid-cols-3 md:grid-cols-4 ${fetching ? "opacity-60" : ""}`} aria-busy={fetching}>
+        <ul className={`grid grid-cols-2 gap-3 transition-opacity sm:grid-cols-3 md:grid-cols-4 ${onSelect ? "" : "xl:grid-cols-5"} ${fetching ? "opacity-60" : ""}`} aria-busy={fetching}>
           {items.map((item) => {
             const body = (
               <>
@@ -175,14 +163,20 @@ export function MediaLibrary({ onSelect }: { onSelect?: (url: string) => void })
                     {body}
                   </button>
                 ) : (
-                  <div className="p-1">{body}</div>
+                  <div className="p-1">
+                    {body}
+                    {use && (
+                      <p className="mt-0.5 text-sm text-muted-foreground">
+                        <UsedIn places={use.get(item.url)} />
+                      </p>
+                    )}
+                  </div>
                 )}
               </li>
             );
           })}
         </ul>
-        </div>
-        {pager && <div className={pinned ? "shrink-0 border-t bg-background pt-3" : undefined}>{pager}</div>}
+        {pager}
         </>
       )}
     </div>

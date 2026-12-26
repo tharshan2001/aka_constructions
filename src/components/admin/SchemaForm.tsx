@@ -12,17 +12,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { JsonSchema } from "@/lib/admin-api";
 import { ImageField } from "./ImageField";
 import { Pager } from "./Pager";
+import { fieldLabel, humanize, lastKey } from "./labels";
 
 type Errors = Record<string, string>;
 type Props = { quietLabel?: boolean; schema: JsonSchema; value: unknown; onChange: (next: unknown) => void; path: string; label: string; errors: Errors };
 
 const LONG_TEXT = /description|body|quote|blurb|message|answer|overview|challenge|result|detail/i;
-
-/** "headingLine1" -> "Heading line 1" */
-export function humanize(key: string) {
-  const spaced = key.replace(/([a-z])([A-Z0-9])/g, "$1 $2").replace(/[_-]/g, " ").toLowerCase();
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-}
 
 /** A blank value that matches the schema, used by "Add". */
 export function blank(schema: JsonSchema): unknown {
@@ -43,7 +38,7 @@ export function blank(schema: JsonSchema): unknown {
 }
 
 /** New list entries that have a numeric id get the next free one, so they are valid straight away. */
-function withNextId(entry: unknown, items: unknown[]) {
+export function withNextId(entry: unknown, items: unknown[]) {
   if (!entry || typeof entry !== "object" || !("id" in entry)) return entry;
   const max = Math.max(0, ...items.map((i) => (i && typeof i === "object" && typeof (i as { id?: unknown }).id === "number" ? (i as { id: number }).id : 0)));
   return { ...entry, id: max + 1 };
@@ -77,8 +72,7 @@ function Field({ id, label, error, quiet, children }: { id: string; label: strin
 
 /** Fields that hold a picture: image, avatar, poster, and the entries of a gallery. */
 export function isImagePath(path: string) {
-  const parts = path.split(".").filter((p) => !/^\d+$/.test(p));
-  return /^(image|avatar|poster|gallery)$/i.test(parts[parts.length - 1] ?? "");
+  return /^(image|avatar|poster|gallery)$/i.test(lastKey(path));
 }
 
 function TextField({ schema, value, onChange, path, label, errors, quietLabel }: Props) {
@@ -87,7 +81,7 @@ function TextField({ schema, value, onChange, path, label, errors, quietLabel }:
     return <ImageField value={typeof value === "string" ? value : ""} onChange={onChange} label={label} error={errors[path]} quietLabel={quietLabel} />;
   }
   const text = typeof value === "string" ? value : "";
-  const long = LONG_TEXT.test(label) || text.length > 90;
+  const long = LONG_TEXT.test(lastKey(path)) || text.length > 90;
   const common = {
     id,
     value: text,
@@ -150,10 +144,14 @@ function wide(key: string, schema: JsonSchema) {
   return schema.type === "object" || schema.type === "array" || LONG_TEXT.test(key) || (schema.type === "string" && WIDE_KEYS.test(key));
 }
 
+/** Two fields side by side once the form itself is wide enough, whatever sits next to it. */
+const TWO_COLUMNS = "[@container_(min-width:32rem)]:grid-cols-2";
+
 function ObjectField({ schema, value, onChange, path, label, errors }: Props) {
   const current = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   // A row id is a system key: editors never need it, and changing it could break links between records.
-  const entries = Object.entries(schema.properties ?? {}).filter(([key, child]) => !(path && key === "id" && (child.type === "number" || child.type === "integer")));
+  // On/off values (a hidden project) have their own buttons outside the form.
+  const entries = Object.entries(schema.properties ?? {}).filter(([key, child]) => child.type !== "boolean" && !(path && key === "id" && (child.type === "number" || child.type === "integer")));
   // A short field left alone in its row takes the whole row, so the grid never has a stray half-width box.
   const alone = new Set<string>();
   let waiting: string | null = null;
@@ -167,21 +165,21 @@ function ObjectField({ schema, value, onChange, path, label, errors }: Props) {
   if (waiting) alone.add(waiting);
 
   const fields = entries.map(([key, child]) => (
-    <div key={key} className={wide(key, child) || alone.has(key) ? "min-w-0 sm:col-span-2" : "min-w-0"}>
+    <div key={key} className={wide(key, child) || alone.has(key) ? "col-span-full min-w-0" : "min-w-0"}>
       <SchemaForm
         schema={child}
         value={current[key]}
         path={path ? `${path}.${key}` : key}
-        label={!path && key === "items" ? label : humanize(key)}
+        label={!path && key === "items" ? label : fieldLabel(path ? `${path}.${key}` : key)}
         errors={errors}
         onChange={(next) => onChange({ ...current, [key]: next })}
       />
     </div>
   ));
   // The root object has no frame; nested groups are set apart by a rule, not another box.
-  if (!path || !label) return <div className="grid gap-5 sm:grid-cols-2">{fields}</div>;
+  if (!path || !label) return <div className={`grid gap-5 ${TWO_COLUMNS}`}>{fields}</div>;
   return (
-    <fieldset className="grid min-w-0 gap-5 border-t pt-4 sm:grid-cols-2">
+    <fieldset className={`grid min-w-0 gap-5 border-t pt-4 ${TWO_COLUMNS}`}>
       <legend className="pr-2 text-sm font-semibold">{label}</legend>
       {fields}
     </fieldset>
@@ -196,7 +194,8 @@ function ArrayField({ schema, value, onChange, path, label, errors }: Props) {
   const items = Array.isArray(value) ? value : [];
   const itemSchema = schema.items ?? { type: "string" as const };
   const simple = itemSchema.type !== "object" && itemSchema.type !== "array";
-  const lower = label.toLowerCase();
+  // The words "Add photo" and "2 photos" come from the field's own name, not from its longer label.
+  const lower = (path === "items" ? label : humanize(lastKey(path))).toLowerCase();
   const named = ITEM_NAMES[lower];
   const singular = named ?? (lower.endsWith("ies") ? `${lower.slice(0, -3)}y` : lower.endsWith("sses") ? lower.slice(0, -2) : lower.endsWith("ss") ? lower : lower.replace(/s$/, ""));
   const plural = named ? `${named}s` : lower;

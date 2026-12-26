@@ -23,7 +23,7 @@ type SiteContextValue = {
   openProject: (project: Project) => void;
 };
 
-const SiteContext = createContext<SiteContextValue | null>(null);
+export const SiteContext = createContext<SiteContextValue | null>(null);
 
 export function useSite() {
   const context = useContext(SiteContext);

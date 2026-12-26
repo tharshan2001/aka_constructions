@@ -13,6 +13,8 @@ export const contentSchemas = {
   projects: list(
     z.object({
       id: z.number().int().positive(),
+      // Hidden projects stay in the dashboard and never reach the website.
+      hidden: z.boolean().optional(),
       title: str, category: str, location: str, area: str, timeline: str, year: str,
       image: url, description: str,
       gallery: z.array(url).optional(),
@@ -30,6 +32,9 @@ export const contentSchemas = {
     }),
   ).refine((v) => new Set(v.items.map((p) => p.id)).size === v.items.length, {
     message: "duplicate project id(s): every project needs a unique ID",
+    path: ["items"],
+  }).refine((v) => v.items.some((p) => !p.hidden), {
+    message: "At least one project must stay visible on the website.",
     path: ["items"],
   }),
   services: list(

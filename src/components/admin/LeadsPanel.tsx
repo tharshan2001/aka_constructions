@@ -1,125 +1,75 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Download, Phone, RefreshCw, StickyNote } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { Download, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
+import { LeadDetail } from "./LeadDetail";
 import { PageFrame } from "./PageHeader";
 import { Pager } from "./Pager";
-import { STATUSES, STATUS_LABEL, channelLabel, dateTime, telHref, timeAgo } from "./format";
-import { api, type Lead, type LeadCounts, type Page } from "@/lib/admin-api";
+import { LeadTag, changeLead, jobLine } from "./lead-parts";
+import { STATUSES, STATUS_LABEL, dateTime, timeAgo } from "./format";
+import { hrefFor } from "./nav";
+import { api, ApiError, type Lead, type LeadCounts, type LeadPatch, type LeadStatus, type Page } from "@/lib/admin-api";
 
-const DAY = 24 * 60 * 60 * 1000;
-
-export function CallButton({ lead, className }: { lead: Lead; className?: string }) {
-  return (
-    <Button asChild variant={lead.status === "new" ? "default" : "outline"} size="sm" className={`min-h-11 sm:min-h-8 ${className ?? ""}`}>
-      <a href={telHref(lead.phone)} aria-label={`Call ${lead.name} on ${lead.phone}`}>
-        <Phone /> <span className="tabular-nums">{lead.phone}</span>
-      </a>
-    </Button>
-  );
-}
-
-function StatusSelect({ lead, onChange }: { lead: Lead; onChange: (status: Lead["status"]) => void }) {
-  return (
-    <Select value={lead.status} onValueChange={(v) => onChange(v as Lead["status"])}>
-      <SelectTrigger className="h-11 w-36 sm:h-10" aria-label={`Status for ${lead.name}`}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {STATUSES.map((s) => (
-          <SelectItem key={s} value={s}>
-            {STATUS_LABEL[s]}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-/** A short private note per request: "called Tuesday, wants a quote by Friday". */
-function LeadNote({ lead, onSaved }: { lead: Lead; onSaved: (note: string) => void }) {
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(lead.note ?? "");
-  const [busy, setBusy] = useState(false);
-
-  async function save() {
-    setBusy(true);
-    try {
-      await api.setLeadNote(lead.id, text.trim());
-      onSaved(text.trim());
-      setEditing(false);
-    } catch {
-      toast.error("Could not save that note. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!editing) {
-    return (
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-auto min-h-11 max-w-56 justify-start whitespace-normal py-1 text-left font-normal text-muted-foreground sm:min-h-8"
-        onClick={() => {
-          setText(lead.note ?? "");
-          setEditing(true);
-        }}
-        aria-label={`${lead.note ? "Edit" : "Add"} note for ${lead.name}`}
-      >
-        <StickyNote className="shrink-0" />
-        <span className="line-clamp-2">{lead.note || "Add note"}</span>
-      </Button>
-    );
-  }
-  return (
-    <div className="grid gap-2">
-      <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={500} rows={3} aria-label={`Note for ${lead.name}`} autoFocus />
-      <div className="flex gap-2">
-        <Button size="sm" onClick={save} disabled={busy}>
-          Save note
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={busy}>
-          Cancel
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-type Filter = "all" | Lead["status"];
+type Filter = "all" | LeadStatus;
 const PAGE_SIZE = 20;
 type Loaded = Page<Lead> & { counts: LeadCounts };
 
-export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
+const WIDE = "(min-width: 1024px)";
+/** Wide enough to show the list and a request side by side. */
+const useSideBySide = () =>
+  useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(WIDE);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => true,
+  );
+
+export function LeadsPanel({ id, onChanged }: { id?: string; onChanged: () => void }) {
   const [data, setData] = useState<Loaded | null>(null);
+  // Every request seen so far, so the open one stays put when a change moves it out of the list.
+  const [seen, setSeen] = useState<Record<string, Lead>>({});
+  const [missing, setMissing] = useState<{ id: string; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  const [typed, setTyped] = useState("");
+  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [fetching, setFetching] = useState(false);
-  const [now] = useState(() => Date.now());
-
   const [attempt, setAttempt] = useState(0);
+  const sideBySide = useSideBySide();
+
+  // Search once typing pauses, not on every key.
+  useEffect(() => {
+    if (typed.trim() === search) return;
+    const timer = setTimeout(() => {
+      setFetching(true);
+      setPage(1);
+      setSearch(typed.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [typed, search]);
+
   // The server does the filtering and slicing; the previous page stays on screen while the next one loads.
   useEffect(() => {
     let live = true;
     api
-      .leads({ page, pageSize: PAGE_SIZE, status: filter })
+      .leads({ page, pageSize: PAGE_SIZE, status: filter, search })
       .then((next) => {
         if (!live) return;
         const lastPage = Math.max(1, Math.ceil(next.total / PAGE_SIZE));
-        // The last request on a page moved to another status: step back to a page that still exists.
+        // The last request on a page moved to another stage: step back to a page that still exists.
         if (page > lastPage) setPage(lastPage);
         else {
           setData(next);
+          setSeen((all) => ({ ...all, ...Object.fromEntries(next.items.map((l) => [l.id, l])) }));
           setError(null);
         }
         setFetching(false);
@@ -132,47 +82,40 @@ export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
     return () => {
       live = false;
     };
-  }, [attempt, page, filter]);
+  }, [attempt, page, filter, search]);
+
   const load = () => {
     setFetching(true);
     setAttempt((n) => n + 1);
   };
-  const goPage = (next: number) => {
-    setFetching(true);
-    setPage(next);
-    document.getElementById("page-scroll")?.scrollTo({ top: 0 });
-  };
-  const changeFilter = (next: Filter) => {
-    setFetching(true);
-    setPage(1);
-    setFilter(next);
-  };
 
-  async function setStatus(lead: Lead, status: Lead["status"], undoing = false) {
-    const before = data;
-    setData((d) => (d ? { ...d, items: d.items.map((l) => (l.id === lead.id ? { ...l, status } : l)) } : d));
-    try {
-      await api.setLeadStatus(lead.id, status);
-      // One toast per request (the id replaces an earlier one), with Undo because a mis-picked status is easy to make.
-      if (undoing) toast.dismiss(`lead-${lead.id}`);
-      else
-        toast.success(`${lead.name} marked as ${STATUS_LABEL[status].toLowerCase()}.`, {
-          id: `lead-${lead.id}`,
-          action: { label: "Undo", onClick: () => void setStatus({ ...lead, status }, lead.status, true) },
-        });
-      onChanged?.();
-      // Counts, tab membership and the new-first order may all have changed, so fetch this page again.
+  // A request opened from the overview may not be on this page of the list.
+  const known = !id || !!seen[id];
+  const loaded = data !== null;
+  useEffect(() => {
+    if (known || !loaded || !id) return;
+    let live = true;
+    api
+      .lead(id)
+      .then((lead) => live && setSeen((all) => ({ ...all, [lead.id]: lead })))
+      .catch((e) => live && setMissing({ id, message: e instanceof ApiError && e.status === 404 ? "This request no longer exists." : "Could not open this request. Try again." }));
+    return () => {
+      live = false;
+    };
+  }, [id, known, loaded]);
+
+  const change = (lead: Lead, part: Partial<Lead>) => {
+    setSeen((all) => ({ ...all, [lead.id]: { ...(all[lead.id] ?? lead), ...part } }));
+    setData((d) => (d ? { ...d, items: d.items.map((l) => (l.id === lead.id ? { ...l, ...part } : l)) } : d));
+  };
+  const patch = (lead: Lead, next: LeadPatch, message: string) => {
+    // Pin the open request in the address first: the list may reorder, and the first one is only shown by default.
+    if (!id) window.location.replace(hrefFor({ kind: "leads", id: lead.id }));
+    void changeLead(lead, next, message, (part) => change(lead, part), () => {
+      onChanged();
       load();
-    } catch {
-      setData(before);
-      toast.error(`Could not update ${lead.name}. Nothing changed.`, {
-        id: `lead-${lead.id}`,
-        duration: 8000,
-        action: { label: "Try again", onClick: () => void setStatus(lead, status, undoing) },
-      });
-    }
-  }
-  const setNote = (lead: Lead, note: string) => setData((d) => (d ? { ...d, items: d.items.map((l) => (l.id === lead.id ? { ...l, note } : l)) } : d));
+    });
+  };
 
   if (error && !data) {
     return (
@@ -191,120 +134,132 @@ export function LeadsPanel({ onChanged }: { onChanged?: () => void }) {
 
   const { counts } = data;
   const shown = data.items;
-  const waiting = (lead: Lead) => lead.status === "new" && now - new Date(lead.createdAt).getTime() > DAY;
-  const when = (lead: Lead) => (
-    <time dateTime={lead.createdAt} title={dateTime(lead.createdAt)} className={waiting(lead) ? "font-medium text-destructive" : undefined}>
-      {timeAgo(lead.createdAt, now)}
-    </time>
+  const openId = id ?? (sideBySide ? shown[0]?.id : undefined);
+  const open = openId ? seen[openId] : undefined;
+  const onlyDetail = !sideBySide && !!id;
+
+  const download = () => {
+    toast.promise(api.exportLeads(), { loading: "Preparing the spreadsheet…", success: "Spreadsheet downloaded.", error: (e) => (e instanceof Error ? e.message : "Download failed.") });
+  };
+
+  const list = (
+    <div className="min-w-0">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={80} placeholder="Search name, phone or job" aria-label="Search requests" className="h-11 bg-card pl-9 sm:h-10" />
+      </div>
+      <div className="my-3 flex flex-wrap gap-1.5" role="group" aria-label="Show">
+        {(["all", ...STATUSES] as Filter[]).map((f) => (
+          <Button
+            key={f}
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-pressed={filter === f}
+            className="min-h-11 px-2.5 aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background sm:min-h-8"
+            onClick={() => {
+              if (f === filter) return;
+              setFetching(true);
+              setPage(1);
+              setFilter(f);
+            }}
+          >
+            {f === "all" ? "All" : STATUS_LABEL[f]} <span className="tabular-nums opacity-75">{counts[f] ?? 0}</span>
+          </Button>
+        ))}
+      </div>
+      {error && (
+        <p role="alert" className="mb-3 text-sm text-destructive">
+          {error} The list may be out of date.
+        </p>
+      )}
+      <div className={`overflow-hidden rounded-lg border bg-card transition-opacity ${fetching ? "opacity-60" : ""}`} aria-busy={fetching}>
+        {shown.length === 0 ? (
+          <p className="p-8 text-center text-sm text-muted-foreground">{search ? `Nothing matches “${search}”.` : "Nothing at this stage."}</p>
+        ) : (
+          <ul className="divide-y">
+            {shown.map((lead) => (
+              <li key={lead.id}>
+                <a
+                  href={hrefFor({ kind: "leads", id: lead.id })}
+                  aria-current={lead.id === openId ? "true" : undefined}
+                  className={`block px-4 py-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${lead.id === openId ? "bg-orange-50" : "hover:bg-accent"}`}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate font-medium">{lead.name}</span>
+                    <LeadTag lead={lead} />
+                  </span>
+                  <span className="mt-0.5 block truncate text-muted-foreground">{jobLine(lead)}</span>
+                  <time dateTime={lead.createdAt} title={dateTime(lead.createdAt)} className="block text-muted-foreground">
+                    {timeAgo(lead.createdAt)}
+                  </time>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {data.total > data.pageSize && (
+        <div className="mt-3">
+          <Pager
+            page={data.page}
+            pageSize={data.pageSize}
+            total={data.total}
+            noun="requests"
+            busy={fetching}
+            onPage={(next) => {
+              setFetching(true);
+              setPage(next);
+              document.getElementById("page-scroll")?.scrollTo({ top: 0 });
+            }}
+          />
+        </div>
+      )}
+      <p className="mt-3 text-sm text-muted-foreground">Requests are deleted after 12 months. Download the spreadsheet to keep them.</p>
+    </div>
   );
 
-  const filters = (
-    <Tabs value={filter} onValueChange={(v) => changeFilter(v as Filter)}>
-      <TabsList>
-        {(["all", ...STATUSES] as Filter[]).map((f) => (
-          <TabsTrigger key={f} value={f} className="min-h-9">
-            {f === "all" ? "All" : STATUS_LABEL[f]} <span className="ml-1.5 tabular-nums text-muted-foreground">{counts[f]}</span>
-          </TabsTrigger>
-        ))}
-      </TabsList>
-    </Tabs>
-  );
+  const detail = open ? (
+    <LeadDetail key={open.id} lead={open} onPatch={(next, message) => patch(open, next, message)} onChanged={(part) => change(open, part)} />
+  ) : openId ? (
+    missing?.id === openId ? (
+      <div className="grid justify-items-start gap-3 rounded-lg border bg-card p-6 text-sm">
+        {missing.message}
+        <Button asChild variant="outline" size="sm">
+          <a href={hrefFor({ kind: "leads" })}>All requests</a>
+        </Button>
+      </div>
+    ) : (
+      <Skeleton className="h-64 w-full" aria-label="Loading the request" />
+    )
+  ) : null;
 
   return (
     <PageFrame
       title="Quote requests"
-      description={counts.all === 0 ? "People who ask for a quote on the website appear here." : `${counts.new} new of ${counts.all}. Call new requests first, then mark them as contacted.`}
+      description={counts.all === 0 ? "People who ask for a quote on the website appear here." : "Call new people first."}
       actions={
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => {
-              const download = api.exportLeads();
-              toast.promise(download, { loading: "Preparing the spreadsheet…", success: "Spreadsheet downloaded.", error: (e) => (e instanceof Error ? e.message : "Download failed.") });
-            }} disabled={counts.all === 0}>
-            <Download /> Download spreadsheet
-          </Button>
-          <Button variant="outline" size="sm" onClick={load} disabled={fetching}>
-            <RefreshCw className={fetching ? "animate-spin" : undefined} /> Refresh
-          </Button>
-        </div>
+        onlyDetail ? undefined : (
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" className="min-h-11 sm:min-h-8" onClick={download} disabled={counts.all === 0}>
+              <Download /> Download spreadsheet
+            </Button>
+            <Button variant="outline" size="icon" className="size-11 sm:size-8" onClick={load} disabled={fetching} aria-label="Refresh">
+              <RefreshCw className={fetching ? "animate-spin" : undefined} />
+            </Button>
+          </div>
+        )
       }
-      toolbar={counts.all === 0 ? undefined : filters}
-      footer={counts.all === 0 || data.total <= data.pageSize ? undefined : <Pager page={data.page} pageSize={data.pageSize} total={data.total} onPage={goPage} noun="requests" busy={fetching} />}
     >
-      {error && (
-        <Alert variant="destructive" className="mb-4">
-          <AlertTitle>Could not refresh</AlertTitle>
-          <AlertDescription>{error} The list below may be out of date.</AlertDescription>
-        </Alert>
-      )}
-
       {counts.all === 0 ? (
         <p className="rounded-lg border bg-card p-10 text-center text-sm text-muted-foreground">No quote requests yet. They appear here when someone fills in the quote form.</p>
+      ) : onlyDetail ? (
+        detail
       ) : (
-        <>
-          <div className={fetching ? "opacity-60 transition-opacity" : "transition-opacity"} aria-busy={fetching}>
-            {shown.length === 0 ? (
-              <p className="rounded-lg border bg-card p-10 text-center text-sm text-muted-foreground">Nothing here. Every request is in another tab.</p>
-            ) : (
-              <>
-                <ul className="grid gap-3 md:hidden">
-                  {shown.map((lead) => (
-                    <li key={lead.id} className={`grid gap-3 rounded-lg border p-4 ${lead.status === "new" ? "bg-accent/60" : "bg-card"}`}>
-                      <div className="grid gap-1">
-                        <p className="font-medium">{lead.name}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {lead.service}
-                          {lead.interest ? ` · ${lead.interest}` : ""}
-                        </p>
-                        {lead.channel && <p className="text-xs text-muted-foreground">Found us via {channelLabel(lead.channel)}</p>}
-                        <p className="text-xs text-muted-foreground">{when(lead)}</p>
-                      </div>
-                      <CallButton lead={lead} className="justify-self-start" />
-                      <StatusSelect lead={lead} onChange={(status) => setStatus(lead, status)} />
-                      <LeadNote key={lead.note ?? ""} lead={lead} onSaved={(note) => setNote(lead, note)} />
-                    </li>
-                  ))}
-                </ul>
-                {/* The table's own wrapper must not scroll, or the sticky header would stick to it and not to the page body. */}
-                <div className="hidden rounded-lg border bg-card md:block [&>div]:overflow-visible">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        {["Received", "Name", "Phone", "Service", "Status", "Note"].map((h) => (
-                          <TableHead key={h} className="sticky top-0 z-10 bg-card first:rounded-tl-lg last:rounded-tr-lg">
-                            {h}
-                          </TableHead>
-                        ))}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {shown.map((lead) => (
-                        <TableRow key={lead.id} className={lead.status === "new" ? "bg-accent/60 hover:bg-accent" : undefined}>
-                          <TableCell className="whitespace-nowrap">{when(lead)}</TableCell>
-                          <TableCell className="font-medium">{lead.name}</TableCell>
-                          <TableCell>
-                            <CallButton lead={lead} />
-                          </TableCell>
-                          <TableCell>
-                            {lead.service}
-                            {lead.interest ? <span className="block text-muted-foreground">{lead.interest}</span> : null}
-                            {lead.channel ? <span className="block text-xs text-muted-foreground">via {channelLabel(lead.channel)}</span> : null}
-                          </TableCell>
-                          <TableCell>
-                            <StatusSelect lead={lead} onChange={(status) => setStatus(lead, status)} />
-                          </TableCell>
-                          <TableCell className="min-w-44">
-                            <LeadNote key={lead.note ?? ""} lead={lead} onSaved={(note) => setNote(lead, note)} />
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </>
-            )}
-          </div>
-          <p className="mt-4 text-xs text-muted-foreground">Requests are removed automatically after 12 months. Download the spreadsheet first if you want to keep them.</p>
-        </>
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)]">
+          {list}
+          {sideBySide && <div className="sticky top-0">{detail}</div>}
+        </div>
       )}
     </PageFrame>
   );

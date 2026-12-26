@@ -1,6 +1,6 @@
-import { Binary, MongoClient, ObjectId, type Collection, type Db, type MongoClientOptions } from "mongodb";
+import { Binary, MongoClient, ObjectId, type Collection, type Db, type Filter, type MongoClientOptions, type UpdateFilter } from "mongodb";
 import { ensureIndexes } from "./indexes.mjs";
-import { ConflictError, tidyChannels, type ContentDoc, type Credential, type Lead, type MediaFile, type Store } from "./types";
+import { ConflictError, DONE_STATUSES, MAX_LEAD_NOTES, leadSearch, noLeads, tidyChannels, type ContentDoc, type Credential, type Lead, type LeadNote, type LeadPatch, type LeadStatus, type MediaFile, type Store } from "./types";
 
 type ContentRow = { _id: string; data: unknown; updatedAt: Date; updatedBy: string };
 type RevisionRow = { name: string; data: unknown; updatedAt: Date; updatedBy: string; savedAt: Date };
@@ -77,9 +77,14 @@ export class MongoStore implements Store {
     const rows = await (await this.leads()).find({}).sort({ createdAt: -1 }).limit(limit).toArray();
     return rows.map(({ _id, ...lead }) => ({ ...(lead as Lead), id: String(_id) }));
   }
-  async listLeadsPage({ status, skip, limit }: { status?: Lead["status"]; skip: number; limit: number }) {
+  async listLeadsPage({ status, search, skip, limit }: { status?: LeadStatus; search?: string; skip: number; limit: number }) {
     const col = await this.leads();
-    const filter = status ? { status } : {};
+    const filter: Filter<Lead> = status ? { status } : {};
+    if (search) {
+      const { text, phone } = leadSearch(search);
+      const like = { $regex: text, $options: "i" };
+      filter.$or = [{ name: like }, { service: like }, { interest: like }, { phone: like }, ...(phone ? [{ phone: { $regex: phone } }] : [])];
+    }
     const total = await col.countDocuments(filter);
     // New requests first, then newest. A computed rank keeps this a single indexed-friendly query.
     const rows = await col
@@ -87,9 +92,28 @@ export class MongoStore implements Store {
       .toArray();
     return { items: rows.map(({ _id, rank: _rank, ...lead }) => ({ ...(lead as unknown as Lead), id: String(_id) })), total };
   }
+  async listLeadsToCall(day: string, limit: number) {
+    const col = await this.leads();
+    const filter: Filter<Lead> = {
+      $or: [
+        { remindOn: { $gt: "", $lte: day }, status: { $nin: DONE_STATUSES } },
+        { status: "new", remindOn: { $in: [null, ""] } }, // null also matches requests that never had the field
+      ],
+    };
+    const total = await col.countDocuments(filter);
+    const rows = await col.find(filter).sort({ createdAt: 1, _id: 1 }).limit(limit).toArray();
+    return { items: rows.map(({ _id, ...lead }) => ({ ...(lead as Lead), id: String(_id) })), total };
+  }
+  async getLead(id: string) {
+    if (!ObjectId.isValid(id)) return null;
+    const row = await (await this.leads()).findOne({ _id: new ObjectId(id) });
+    if (!row) return null;
+    const { _id, ...lead } = row;
+    return { ...(lead as Lead), id: String(_id) };
+  }
   async countLeadsByStatus() {
     const rows = await (await this.leads()).aggregate([{ $group: { _id: "$status", n: { $sum: 1 } } }]).toArray();
-    const counts = { new: 0, contacted: 0, closed: 0 };
+    const counts = noLeads();
     for (const row of rows) if (row._id in counts) counts[row._id as Lead["status"]] = row.n as number;
     return counts;
   }
@@ -97,15 +121,18 @@ export class MongoStore implements Store {
     const rows = await (await this.leads()).aggregate([{ $match: { createdAt: { $gte: since } } }, { $group: { _id: "$channel", n: { $sum: 1 } } }]).toArray();
     return tidyChannels(rows.map((r) => ({ channel: r._id as string | null, count: r.n as number })));
   }
-  async updateLeadStatus(id: string, status: Lead["status"]) {
+  private async changeLead(id: string, change: UpdateFilter<Lead>) {
     if (!ObjectId.isValid(id)) return false;
-    const result = await (await this.leads()).updateOne({ _id: new ObjectId(id) } as never, { $set: { status } });
-    return result.matchedCount > 0;
+    return (await (await this.leads()).updateOne({ _id: new ObjectId(id) }, change)).matchedCount > 0;
   }
-  async updateLeadNote(id: string, note: string) {
-    if (!ObjectId.isValid(id)) return false;
-    const result = await (await this.leads()).updateOne({ _id: new ObjectId(id) } as never, { $set: { note } });
-    return result.matchedCount > 0;
+  updateLead(id: string, patch: LeadPatch) {
+    return this.changeLead(id, { $set: patch });
+  }
+  addLeadNote(id: string, note: LeadNote) {
+    return this.changeLead(id, { $push: { notes: { $each: [note], $position: 0, $slice: MAX_LEAD_NOTES } } });
+  }
+  removeLeadNote(id: string, at: Date) {
+    return this.changeLead(id, { $pull: { notes: { at } } });
   }
   async countLeadsSince(since: Date) {
     return (await this.leads()).countDocuments({ createdAt: { $gte: since } });

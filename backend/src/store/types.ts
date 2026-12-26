@@ -1,3 +1,16 @@
+/** Where a request has got to. "closed" is for work that did not go ahead. */
+export const LEAD_STATUSES = ["new", "contacted", "quoted", "won", "closed"] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+/** Finished either way: never listed as "call today". */
+export const DONE_STATUSES: LeadStatus[] = ["won", "closed"];
+export const noLeads = () => Object.fromEntries(LEAD_STATUSES.map((s) => [s, 0])) as Record<LeadStatus, number>;
+
+export type LeadNote = { at: Date; by: string; text: string };
+export const MAX_LEAD_NOTES = 100;
+
+/** What an editor can change on a request. `remindOn: null` clears the reminder. */
+export type LeadPatch = { status?: LeadStatus; note?: string; remindOn?: string | null };
+
 export type Lead = {
   /** Set by the store when reading. Not present on a lead that is being added. */
   id?: string;
@@ -11,9 +24,13 @@ export type Lead = {
   campaign?: string;
   /** Salted hash of the visitor IP. The raw IP is never stored. */
   ipHash: string;
-  status: "new" | "contacted" | "closed";
-  /** Free-text note an editor keeps about the request ("called Tuesday, wants a quote by Friday"). */
+  status: LeadStatus;
+  /** The single note kept before `notes` existed. Still shown, and can be cleared. */
   note?: string;
+  /** What was said, newest first. */
+  notes?: LeadNote[];
+  /** Calendar day (YYYY-MM-DD) to call this person again. */
+  remindOn?: string | null;
   createdAt: Date;
 };
 
@@ -41,15 +58,20 @@ export interface Store {
   ensureIndexes(): Promise<void>;
   addLead(lead: Lead): Promise<void>;
   listLeads(limit: number): Promise<Lead[]>;
-  /** One page of leads, new ones first and then newest first; `status` narrows to one status. `total` counts every match. */
-  listLeadsPage(opts: { status?: Lead["status"]; skip: number; limit: number }): Promise<{ items: Lead[]; total: number }>;
-  countLeadsByStatus(): Promise<Record<Lead["status"], number>>;
+  /** One page of leads, new ones first and then newest first; `status` and `search` narrow it. `total` counts every match. */
+  listLeadsPage(opts: { status?: LeadStatus; search?: string; skip: number; limit: number }): Promise<{ items: Lead[]; total: number }>;
+  /** People to call on `day` (YYYY-MM-DD), longest wait first: reminders that are due, and new requests with no later reminder. */
+  listLeadsToCall(day: string, limit: number): Promise<{ items: Lead[]; total: number }>;
+  getLead(id: string): Promise<Lead | null>;
+  countLeadsByStatus(): Promise<Record<LeadStatus, number>>;
   /** Requests received since a date, grouped by channel (blank or missing counts as "unknown"), biggest first. */
   countLeadsByChannel(since: Date): Promise<{ channel: string; count: number }[]>;
   /** Returns false when no lead has that id. */
-  updateLeadStatus(id: string, status: Lead["status"]): Promise<boolean>;
+  /** Applies only the fields given. False when there is no such request. */
+  updateLead(id: string, patch: LeadPatch): Promise<boolean>;
+  addLeadNote(id: string, note: LeadNote): Promise<boolean>;
+  removeLeadNote(id: string, at: Date): Promise<boolean>;
   /** Returns false when no lead has that id. */
-  updateLeadNote(id: string, note: string): Promise<boolean>;
   countLeadsSince(since: Date): Promise<number>;
   countRecentLeads(ipHash: string, since: Date): Promise<number>;
   hasRecentLead(phone: string, since: Date): Promise<boolean>;
@@ -87,6 +109,18 @@ export class ConflictError extends Error {
     super(`Content "${name}" was changed by someone else. Reload and try again.`);
     this.name = "ConflictError";
   }
+}
+
+const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Patterns for a typed search: plain text matches the name or the job; something that looks like a phone number matches
+ * however either side was written, so "077 123" and "+94 77 123" both find 077-1234567.
+ */
+export function leadSearch(typed: string): { text: string; phone: string | null } {
+  const text = typed.trim();
+  const digits = /^[+\d\s().-]+$/.test(text) ? text.replace(/\D/g, "").replace(/^(94|0)/, "") : "";
+  return { text: escapeRegex(text), phone: digits.length >= 2 ? digits.split("").join("\\D*") : null };
 }
 
 /** Turns raw channel counts into the final list: blank becomes "unknown", duplicates merge, biggest first. */

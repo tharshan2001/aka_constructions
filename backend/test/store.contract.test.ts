@@ -100,10 +100,49 @@ describe.each(makers)("Store contract: %s", (_name, make) => {
   it("saves a note on a lead and reports unknown ids", async () => {
     await store.addLead(lead({ name: "noted" }));
     const [saved] = await store.listLeads(10);
-    expect(await store.updateLeadNote(saved.id!, "call back Friday")).toBe(true);
+    expect(await store.updateLead(saved.id!, { note: "call back Friday" })).toBe(true);
     expect((await store.listLeads(10))[0].note).toBe("call back Friday");
-    expect(await store.updateLeadNote("000000000000000000000000", "x")).toBe(false);
-    expect(await store.updateLeadNote("not-an-id", "x")).toBe(false);
+    expect(await store.updateLead("000000000000000000000000", { note: "x" })).toBe(false);
+    expect(await store.updateLead("not-an-id", { note: "x" })).toBe(false);
+  });
+
+  it("keeps dated notes newest first, and removes one", async () => {
+    await store.addLead(lead({ name: "talked", createdAt: new Date(Date.now() + 1000) }));
+    const id = (await store.listLeads(1))[0].id!;
+    const [first, second] = [new Date(1000), new Date(2000)];
+    expect(await store.addLeadNote(id, { at: first, by: "ed@aka.test", text: "one" })).toBe(true);
+    expect(await store.addLeadNote(id, { at: second, by: "ed@aka.test", text: "two" })).toBe(true);
+    expect((await store.getLead(id))?.notes?.map((n) => n.text)).toEqual(["two", "one"]);
+    expect(await store.removeLeadNote(id, second)).toBe(true);
+    expect((await store.getLead(id))?.notes?.map((n) => n.text)).toEqual(["one"]);
+    expect(await store.addLeadNote("not-an-id", { at: first, by: "x", text: "x" })).toBe(false);
+    expect(await store.getLead("not-an-id")).toBeNull();
+    expect(await store.getLead("000000000000000000000000")).toBeNull();
+  });
+
+  it("lists who to call on a day, longest wait first", async () => {
+    const at = (minutes: number) => new Date(Date.UTC(2020, 0, 1, 0, minutes));
+    await store.addLead(lead({ name: "call-later", createdAt: at(1), remindOn: "2030-01-02" }));
+    await store.addLead(lead({ name: "call-due", createdAt: at(3), status: "quoted", remindOn: "2030-01-01" }));
+    await store.addLead(lead({ name: "call-new", createdAt: at(2) }));
+    await store.addLead(lead({ name: "call-cleared", createdAt: at(4), remindOn: null }));
+    await store.addLead(lead({ name: "call-won", createdAt: at(1), status: "won", remindOn: "2030-01-01" }));
+    await store.addLead(lead({ name: "call-talked", createdAt: at(1), status: "contacted" }));
+    const names = async (day: string) => (await store.listLeadsToCall(day, 100)).items.map((l) => l.name).filter((n) => n.startsWith("call-"));
+    expect(await names("2030-01-01")).toEqual(["call-new", "call-due", "call-cleared"]);
+    expect(await names("2030-01-02")).toEqual(["call-later", "call-new", "call-due", "call-cleared"]);
+    const one = await store.listLeadsToCall("2030-01-01", 1);
+    expect(one.items).toHaveLength(1);
+    expect(one.total).toBeGreaterThanOrEqual(3);
+  });
+
+  it("searches names, jobs and phone numbers however they are written", async () => {
+    await store.addLead(lead({ name: "Find (me)", phone: "0719998877", service: "Zed roofing", interest: "Blue tiles", status: "won" }));
+    const found = async (search: string, status?: "won" | "new") => (await store.listLeadsPage({ search, status, skip: 0, limit: 50 })).items.map((l) => l.name);
+    for (const typed of ["find (ME)", "zed roof", "blue", "0719998877", "+94 71 999", "071-999-8877"]) expect(await found(typed)).toEqual(["Find (me)"]);
+    expect(await found("zed", "won")).toEqual(["Find (me)"]);
+    expect(await found("zed", "new")).toEqual([]);
+    expect(await found("[")).toEqual([]);
   });
 
   it("counts recent leads per IP hash and detects duplicate phones", async () => {

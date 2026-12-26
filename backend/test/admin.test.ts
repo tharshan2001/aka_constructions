@@ -193,7 +193,7 @@ describe("admin leads", () => {
   });
   it("rejects a bad status and unknown ids", async () => {
     await getMemoryStore().addLead(lead);
-    expect((await call("/leads/1", { method: "PATCH", body: JSON.stringify({ status: "won" }) })).status).toBe(400);
+    expect((await call("/leads/1", { method: "PATCH", body: JSON.stringify({ status: "lost" }) })).status).toBe(400);
     expect((await call("/leads/99", { method: "PATCH", body: JSON.stringify({ status: "closed" }) })).status).toBe(404);
   });
   it("summarises where recent requests came from", async () => {
@@ -222,7 +222,8 @@ describe("admin leads", () => {
     expect(contacted.total).toBe(2);
     expect(contacted.items.every((l: { status: string }) => l.status === "contacted")).toBe(true);
     expect(contacted.items[0].ipHash).toBeUndefined();
-    expect((await call("/leads?status=won")).status).toBe(400);
+    expect((await call("/leads?status=lost")).status).toBe(400);
+    expect((await (await call("/leads?q=l4")).json()).items.map((l: { name: string }) => l.name)).toEqual(["L4"]);
   });
   it("saves a trimmed note, with or without a status change", async () => {
     await getMemoryStore().addLead(lead);
@@ -231,6 +232,38 @@ describe("admin leads", () => {
     expect(getMemoryStore().leads[0].status).toBe("new");
     expect((await call("/leads/1", { method: "PATCH", body: JSON.stringify({ status: "closed", note: "won" }) })).status).toBe(200);
     expect(getMemoryStore().leads[0]).toMatchObject({ status: "closed", note: "won" });
+  });
+  it("sets, clears and checks a reminder, and lists it on its day", async () => {
+    await getMemoryStore().addLead({ ...lead, status: "contacted" });
+    const patch = (body: unknown) => call("/leads/1", { method: "PATCH", body: JSON.stringify(body) });
+    expect((await patch({ remindOn: "2030-02-01" })).status).toBe(200);
+    const today = async (day: string) => (await (await call(`/leads/today?day=${day}`)).json()) as { items: { ipHash?: string }[]; total: number };
+    expect((await today("2030-01-31")).total).toBe(0);
+    const due = await today("2030-02-01");
+    expect(due.total).toBe(1);
+    expect(due.items[0].ipHash).toBeUndefined();
+    expect((await patch({ remindOn: null })).status).toBe(200);
+    expect((await today("2030-02-01")).total).toBe(0);
+    for (const remindOn of ["2030-02-31", "tomorrow", 5, ""]) expect((await patch({ remindOn })).status).toBe(400);
+    expect((await call("/leads/today")).status).toBe(400);
+  });
+  it("adds and removes dated notes, and opens one request", async () => {
+    await getMemoryStore().addLead(lead);
+    const add = (text: unknown, id = "1") => call(`/leads/${id}/notes`, { method: "POST", body: JSON.stringify({ text }) });
+    const saved = await (await add("  wants a visit ")).json();
+    expect(saved.note).toMatchObject({ text: "wants a visit" });
+    expect(saved.note.by).toContain("@");
+    const opened = (await (await call("/leads/1")).json()).lead;
+    expect(opened.notes).toHaveLength(1);
+    expect(opened.ipHash).toBeUndefined();
+    const csv = await (await call("/export/leads")).text();
+    expect(csv).toContain("wants a visit");
+    expect((await call(`/leads/1/notes/${encodeURIComponent(saved.note.at)}`, { method: "DELETE" })).status).toBe(200);
+    expect((await (await call("/leads/1")).json()).lead.notes).toHaveLength(0);
+    for (const text of ["", "  ", 5, "x".repeat(501)]) expect((await add(text)).status).toBe(400);
+    expect((await add("hi", "99")).status).toBe(404);
+    expect((await call("/leads/99")).status).toBe(404);
+    expect((await call("/leads/1/notes/nonsense", { method: "DELETE" })).status).toBe(400);
   });
   it("rejects an empty patch, a non-text note and an overlong note", async () => {
     await getMemoryStore().addLead(lead);
