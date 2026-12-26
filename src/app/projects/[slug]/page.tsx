@@ -6,7 +6,7 @@ import { Footer } from "@/components/site/Footer";
 import { Logo } from "@/components/site/Logo";
 import { ProjectDetail } from "@/components/site/ProjectDetail";
 import { SiteProvider } from "@/components/site/SiteProvider";
-import { projects } from "@/lib/data/projects";
+import { isSampleProject, projects } from "@/lib/data/projects";
 import { settings } from "@/lib/data/settings";
 import { absoluteUrl, jsonLdHtml, projectJsonLd, shorten } from "@/lib/seo";
 
@@ -29,6 +29,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: `${title} | ${settings.company.name}`,
     description,
     alternates: { canonical: "./" },
+    ...(isSampleProject(project) && { robots: { index: false, follow: true } }),
     openGraph: { type: "article", siteName: settings.company.name, title, description, url: "./", images },
     twitter: { card: "summary_large_image", title, description, images },
   };

@@ -29,6 +29,10 @@ export type Project = {
   milestones?: { title: string; date?: string; detail?: string }[];
 };
 
+/** The website was first filled with made-up projects abroad. They stay out of Google, and the dashboard asks to replace them. */
+const SAMPLES = ["Summit Corporate Hub", "Horizon Heights Villas", "Alpha Logistics Park", "The Grand Boulevard"];
+export const isSampleProject = (project: { title: string }) => SAMPLES.includes(project.title);
+
 type RawProject = Omit<Project, "slug" | "gallery"> & { gallery?: string[] };
 
 const slugify = (text: string) =>
