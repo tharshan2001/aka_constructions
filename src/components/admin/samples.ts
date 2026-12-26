@@ -1,12 +1,10 @@
 import type { ContentDoc } from "@/lib/admin-api";
+import { isSampleProject } from "@/lib/data/projects";
 
-// The website was first filled with made-up projects and quotes. These names are how the dashboard spots any still there.
-const PROJECTS = ["Summit Corporate Hub", "Horizon Heights Villas", "Alpha Logistics Park", "The Grand Boulevard"];
+// The website was first filled with made-up quotes. These names are how the dashboard spots any still there.
 const CLIENTS = ["Rohit Mehra", "Ananya Reddy", "Vikram Singh", "Priya Nair"];
 
 export type ProjectItem = { id: number; title: string; image: string; category?: string; location?: string; hidden?: boolean } & Record<string, unknown>;
-
-export const isSampleProject = (project: Pick<ProjectItem, "title">) => PROJECTS.includes(project.title);
 
 const items = <T,>(doc: ContentDoc) => ((doc.data as { items?: T[] })?.items ?? []) as T[];
 

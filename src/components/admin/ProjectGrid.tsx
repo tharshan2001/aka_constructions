@@ -8,7 +8,8 @@ import type { JsonSchema } from "@/lib/admin-api";
 import { Thumb } from "./MediaLibrary";
 import { blank, withNextId } from "./SchemaForm";
 import { hrefFor } from "./nav";
-import { isSampleProject, type ProjectItem } from "./samples";
+import { isSampleProject } from "@/lib/data/projects";
+import type { ProjectItem } from "./samples";
 import { uploadPhoto, uploadProblem } from "./upload";
 
 const editHref = (id: number) => hrefFor({ kind: "content", name: "projects", item: id });

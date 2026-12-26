@@ -24,7 +24,7 @@ export const servicePages: ServicePage[] = [
   {
     slug: "house-builders-colombo",
     name: "House builders",
-    title: "House Builders in Colombo",
+    title: "House Builders in Colombo, Sri Lanka",
     description: "Looking for house builders in Colombo? See what a new house price depends on, the approvals you need and how the work runs. Get a free quote.",
     heading: "House builders in Colombo",
     intro: [

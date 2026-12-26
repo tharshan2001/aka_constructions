@@ -7,6 +7,7 @@ import Link from "next/link";
 import { CookieChoice } from "@/components/site/Tracking";
 import { useContent } from "@/components/site/ContentProvider";
 import { COMPANY_NUMBER, LEGAL_NAME } from "@/lib/data/legal";
+import { guides } from "@/lib/data/guides";
 import { servicePath } from "@/lib/data/service-pages";
 
 const quickLinks = [
@@ -16,13 +17,6 @@ const quickLinks = [
   { label: "Projects", href: "#projects" },
   { label: "Our Process", href: "#process" },
   { label: "Contact Us", href: "#footer" },
-];
-
-const companyLinks = [
-  { label: "About AKA", href: "#about" },
-  { label: "Our Team", href: "#about" },
-  { label: "Why Choose Us", href: "#about" },
-  { label: "Sustainability", href: "#about" },
 ];
 
 // Profile addresses are edited in the CMS (Settings > Footer > Social links). Empty ones are not shown.
@@ -100,14 +94,14 @@ export function Footer({ base = "" }: { base?: string }) {
 
           <div className="lg:col-span-2">
             <h3 className="mb-2 lg:mb-4 font-display text-xs font-bold uppercase tracking-wider text-white">
-              Company
+              Guides
             </h3>
             <ul className="text-xs lg:space-y-2 text-slate-400">
-              {companyLinks.map((link) => (
-                <li key={link.label}>
-                  <a href={to(link.href)} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
-                    {link.label}
-                  </a>
+              {guides.map((guide) => (
+                <li key={guide.slug}>
+                  <Link href={`/guides/${guide.slug}/`} className="inline-block min-h-[24px] py-1 transition-colors hover:text-brand">
+                    {guide.name}
+                  </Link>
                 </li>
               ))}
             </ul>

@@ -1,5 +1,6 @@
 import type { FaqItem } from "@/lib/data/faq";
 import { COMPANY_NUMBER, LEGAL_NAME } from "@/lib/data/legal";
+import type { Guide } from "@/lib/data/guides";
 import type { Project } from "@/lib/data/projects";
 import type { ServicePage } from "@/lib/data/service-pages";
 import type { Service } from "@/lib/data/services";
@@ -143,6 +144,30 @@ export const servicePageJsonLd = (page: ServicePage, companyName: string) => ({
       itemListElement: [
         { "@type": "ListItem", position: 1, name: companyName, item: `${SITE_URL}/` },
         { "@type": "ListItem", position: 2, name: page.title, item: `${SITE_URL}/services/${page.slug}/` },
+      ],
+    },
+  ],
+});
+
+export const guideJsonLd = (guide: Guide, companyName: string) => ({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      headline: guide.heading,
+      description: guide.description,
+      url: `${SITE_URL}/guides/${guide.slug}/`,
+      image: `${SITE_URL}/og-image.png`,
+      dateModified: guide.checked,
+      inLanguage: "en-LK",
+      author: { "@type": "Organization", "@id": `${SITE_URL}/#business`, name: companyName, url: `${SITE_URL}/` },
+      publisher: { "@id": `${SITE_URL}/#business` },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: companyName, item: `${SITE_URL}/` },
+        { "@type": "ListItem", position: 2, name: guide.name, item: `${SITE_URL}/guides/${guide.slug}/` },
       ],
     },
   ],
