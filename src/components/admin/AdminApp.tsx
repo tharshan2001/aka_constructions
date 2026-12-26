@@ -1,31 +1,30 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ExternalLink } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Separator } from "@/components/ui/separator";
-import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { api, ApiError } from "@/lib/admin-api";
 import { getToken, onSignedOut } from "@/lib/admin-session";
 import { withBase } from "@/lib/asset";
-import { AppSidebar } from "./AppSidebar";
+import { AccountMenu, Initials } from "./AccountMenu";
+import { AppSidebar, BottomNav } from "./AppSidebar";
 import { ChangePassword } from "./ChangePassword";
 import { ContentEditor } from "./ContentEditor";
 import { ForgotPassword } from "./ForgotPassword";
 import { LeadsPanel } from "./LeadsPanel";
 import { LoginForm } from "./LoginForm";
-import { MediaLibrary } from "./MediaLibrary";
 import { PageFrame } from "./PageHeader";
 import { Overview } from "./Overview";
+import { PhotosPage } from "./PhotosPage";
 import { ResetPassword } from "./ResetPassword";
-import { isDirty, setDirty } from "./dirty";
-import { SECTIONS, SETTINGS_PARTS, hrefFor, parseHash, resetToken, type View } from "./nav";
+import { isDirty, keepsDraft, setDirty } from "./dirty";
+import { hrefFor, pageFor, parseHash, resetToken, type View } from "./nav";
 import { useDashboard } from "./useDashboard";
 
 function subscribe(onChange: () => void) {
@@ -48,6 +47,8 @@ export function AdminApp() {
   const view = useMemo(() => parseHash(hash), [hash]);
   const data = useDashboard(email !== null);
   const firstView = useRef(true);
+  const page = pageKey(view);
+  const title = titleFor(view);
 
   useEffect(() => {
     // No saved token takes the same path as a rejected one, so the screen is chosen in one place.
@@ -75,7 +76,7 @@ export function AdminApp() {
 
   // Each page sets its own tab title. After a page change, focus moves to the page heading (once it exists) so keyboard and screen reader users start at the top.
   useEffect(() => {
-    document.title = `${titleFor(view)} · Site dashboard`;
+    document.title = `${title} · Site dashboard`;
     document.getElementById("page-scroll")?.scrollTo({ top: 0 });
     if (firstView.current) {
       firstView.current = false;
@@ -90,7 +91,7 @@ export function AdminApp() {
       } else if (++tries > 30) clearInterval(timer);
     }, 100);
     return () => clearInterval(timer);
-  }, [view]);
+  }, [page, title]);
 
   const enter = (who: string) => {
     setNotice(undefined);
@@ -158,20 +159,20 @@ export function AdminApp() {
       <SidebarProvider className="h-svh min-h-0 overflow-hidden">
         <AppSidebar view={view} email={email ?? ""} newLeads={newLeads} />
         <SidebarInset className="h-svh min-h-0 min-w-0 overflow-hidden bg-secondary/40">
-          <header className="z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-            <SidebarTrigger className="-ml-1 size-11 md:size-7" />
-            <Separator orientation="vertical" className="mr-2 h-4" />
-            <Crumbs view={view} />
-            <div className="ml-auto flex items-center gap-2">
-              <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
-                <a href={withBase("/")} target="_blank" rel="noreferrer">
-                  <ExternalLink /> View website
-                </a>
-              </Button>
-            </div>
+          <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-background px-4 md:hidden">
+            <a href={hrefFor({ kind: "overview" })} className="flex min-h-11 items-center gap-2 font-display text-sm font-bold">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={withBase("/logo-mark.png")} alt="" className="size-8 rounded-md bg-sidebar object-contain p-1" /> AKA Construction
+            </a>
+            <DropdownMenu>
+              <DropdownMenuTrigger className="grid size-11 place-items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Your account">
+                <Initials email={email ?? ""} />
+              </DropdownMenuTrigger>
+              <AccountMenu email={email ?? ""} side="bottom" />
+            </DropdownMenu>
           </header>
           {/* Ebee admin shell: one screen tall, header fixed, and each page owns its own scrolling body and pinned footer. */}
-          <main id="main-content" className="flex min-h-0 flex-1 flex-col px-4 pt-4 pb-3">
+          <main id="main-content" className="flex min-h-0 flex-1 flex-col px-4 pt-4 md:px-6 md:pt-6">
             <div id="page" className="flex min-h-0 w-full flex-1 flex-col">
               {!signedIn ? (
                 <div aria-busy="true" className="grid gap-4">
@@ -180,23 +181,20 @@ export function AdminApp() {
                 </div>
               ) : (
                 <>
-                  {view.kind === "overview" && <Overview data={data} email={email} />}
-                  {view.kind === "leads" && <LeadsPanel onChanged={data.reload} />}
-                  {view.kind === "media" && (
-                    <PageFrame scroll={false} title="Images" description="Photos you upload here can be used in any image field. A photo shows on the website as soon as you save the page that uses it.">
-                      <MediaLibrary />
-                    </PageFrame>
-                  )}
+                  {view.kind === "overview" && <Overview data={data} />}
+                  {view.kind === "leads" && <LeadsPanel id={view.id} onChanged={data.reload} />}
+                  {view.kind === "media" && <PhotosPage />}
                   {view.kind === "account" && (
                     <PageFrame title="Change password" description="Choose a new password for your dashboard sign-in. Other devices are signed out when you save.">
                       <ChangePassword email={email} />
                     </PageFrame>
                   )}
-                  {view.kind === "content" && <ContentEditor key={`${view.name}/${view.part ?? ""}`} name={view.name} part={view.part} data={data} />}
+                  {view.kind === "content" && <ContentEditor key={`${view.name}/${view.part ?? ""}`} name={view.name} part={view.part} item={view.item} data={data} />}
                 </>
               )}
             </div>
           </main>
+          <BottomNav view={view} newLeads={newLeads} />
         </SidebarInset>
         <LeaveGuard />
         <Toaster richColors closeButton position="top-center" visibleToasts={3} />
@@ -205,17 +203,16 @@ export function AdminApp() {
   );
 }
 
-/** Asks before a sidebar or breadcrumb link throws away unsaved edits. */
+/** Asks before a link throws away unsaved edits. */
 function LeaveGuard() {
   const [target, setTarget] = useState<string | null>(null);
-  const { isMobile, setOpenMobile } = useSidebar();
 
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       if (!isDirty() || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
       const link = (event.target as Element | null)?.closest?.("a[href^='#/']");
       const href = link?.getAttribute("href");
-      if (!href || href === window.location.hash) return;
+      if (!href || href === window.location.hash || keepsDraft(window.location.hash, href)) return;
       event.preventDefault();
       event.stopPropagation();
       setTarget(href);
@@ -241,7 +238,6 @@ function LeaveGuard() {
               const next = target;
               setTarget(null);
               setDirty(false);
-              if (isMobile) setOpenMobile(false);
               if (next) window.location.hash = next;
             }}
           >
@@ -256,28 +252,10 @@ function LeaveGuard() {
 function titleFor(view: View) {
   if (view.kind === "overview") return "Overview";
   if (view.kind === "leads") return "Quote requests";
-  if (view.kind === "media") return "Images";
+  if (view.kind === "media") return "Photos";
   if (view.kind === "account") return "Change password";
-  if (view.part) return SETTINGS_PARTS.find((p) => p.id === view.part)?.title ?? "Settings";
-  return SECTIONS.find((s) => s.name === view.name)?.title ?? "Content";
+  return pageFor(view.name, view.part).title;
 }
 
-function Crumbs({ view }: { view: View }) {
-  return (
-    <Breadcrumb>
-      <BreadcrumbList>
-        <BreadcrumbItem className="hidden sm:block">
-          {view.kind === "overview" ? <BreadcrumbPage>Dashboard</BreadcrumbPage> : <BreadcrumbLink href={hrefFor({ kind: "overview" })}>Dashboard</BreadcrumbLink>}
-        </BreadcrumbItem>
-        {view.kind !== "overview" && (
-          <>
-            <BreadcrumbSeparator className="hidden sm:block" />
-            <BreadcrumbItem>
-              <BreadcrumbPage>{titleFor(view)}</BreadcrumbPage>
-            </BreadcrumbItem>
-          </>
-        )}
-      </BreadcrumbList>
-    </Breadcrumb>
-  );
-}
+/** Opening another request is not a new page: the list keeps its place. */
+const pageKey = (view: View) => (view.kind === "leads" ? "leads" : hrefFor(view));

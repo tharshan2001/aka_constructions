@@ -9,7 +9,7 @@ visitors are asked first and nothing loads until they press Accept.
 | Which Google searches bring people in? | **Google Search Console** |
 | Where do people tap, scroll and give up? | **Microsoft Clarity** (heatmaps and recordings) |
 | Do Facebook and Instagram ads bring quote requests? | **Meta Events Manager** |
-| Which channel produces quote requests? | **The dashboard Overview** ("Where requests come from") and the **Found us via** column in Quote requests |
+| Which channel produces quote requests? | **The dashboard Overview** ("How people found you") and the **Found us via** column of the Requests spreadsheet |
 
 ## 1. Cloudflare Web Analytics (5 minutes)
 
@@ -57,8 +57,8 @@ Add `?utm_source=NAME` (and optionally `&utm_campaign=NAME`) to the address:
 Use lowercase, and the same name every time (`facebook`, not `Facebook` and `fb`). Letters, numbers, spaces, `.`, `_` and `-` only.
 
 ### Where to see it
-- **Overview** -> *Where requests come from*: the last 30 days, biggest first.
-- **Quote requests**: each request shows "via ..." under the service.
+- **Overview** -> *How people found you*: the last 30 days, biggest first.
+- **Requests**: each request shows "Found you on".
 - **Download spreadsheet**: two extra columns, *Found us via* and *Campaign*.
 
 Requests received before this was added show **Not recorded**.

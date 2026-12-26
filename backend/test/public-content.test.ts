@@ -28,6 +28,15 @@ describe("public content", () => {
     expect(body.content.stats.items[0].target).toBe(7);
     expect(body.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
+  it("never shows a hidden project, and one must stay visible", async () => {
+    const { default: projects } = await import("../../content/projects.json");
+    const { contentSchemas } = await import("../../shared/content-schemas.mjs");
+    const items = projects.items.map((p, i) => ({ ...p, hidden: i === 0 }));
+    await getMemoryStore().putContent("projects", { items }, "ed@aka.test", null);
+    const body = (await (await get()).json()) as Json;
+    expect(body.content.projects.items.map((p: { id: number }) => p.id)).toEqual(items.slice(1).map((p) => p.id));
+    expect(contentSchemas.projects.safeParse({ items: items.map((p) => ({ ...p, hidden: true })) }).success).toBe(false);
+  });
   it("leaves out a saved section that no longer passes the content rules", async () => {
     await getMemoryStore().putContent("stats", { items: [{ target: -5, label: "", icon: "nope" }] }, "ed@aka.test", null);
     await getMemoryStore().putContent("services", { items: [{ title: "Roofing", description: "Roofs", icon: "home" }] }, "ed@aka.test", null);

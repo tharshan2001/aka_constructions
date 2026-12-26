@@ -5,49 +5,47 @@ the email address the site owner added for you and your password.
 
 If you see "You are not signed in, or your email is not on the editors list", ask the site owner to add you.
 
-## The four things you will do
+The menu has five pages: **Overview**, **Requests**, **Projects**, **Website** and **Photos**. On a phone it is along
+the bottom of the screen. Your account (change password, sign out) is bottom left, or top right on a phone.
 
-### 1. Answer new quote requests (Quote requests)
-- The sidebar shows how many are new. Open **Quote requests**: new ones are first and highlighted.
-- Tap the number to call. When you have rung them, change **Status** to *Contacted*; mark it *Closed* when the
-  job is won, lost or no longer needed. A toast offers **Undo** if you picked the wrong one.
-- Use **Note** to remember details ("called Tuesday, wants a quote by Friday"). Notes are only visible here.
-- A request still *New* after more than a day turns red.
-- **Download spreadsheet** saves everything as a CSV file you can open in Excel or Sheets.
+## Overview: who to call today
+- The list holds every new quote request and every reminder that is due, longest wait first.
+- **Call** and **WhatsApp** open your phone or WhatsApp. WhatsApp is only offered for mobile numbers.
+- Press **Called** when you have spoken: a new request becomes *Contacted*, its reminder is cleared and it leaves the list. **Undo** brings it back.
+- **Finish your website** lists what is still sample content. It disappears when everything is replaced.
+- **How people found you** counts the requests of the last 30 days. See [analytics.md](analytics.md).
+
+## Requests: everyone who asked for a quote
+- Search by name, phone number or job. Choose a stage to see only those requests.
+- Open a request to see it all, and set where it is up to: *New*, *Contacted*, *Quote sent*, *Won*, or *Closed* for work that is not going ahead.
+- **Remind me to call** puts the request on the Overview list on that day. It does not send a message or an alert.
+- **Add a note** for each conversation. Notes are dated and only visible here.
+- **Download spreadsheet** saves everything, notes included, as a CSV file for Excel or Sheets.
 - Requests are deleted automatically after 12 months. Download first if you want to keep them.
 
-### 2. Change the website text (Website content)
-Pick a page in the sidebar. **Company & pages** is split into small pages: Company details, Homepage banner, About us, Call to action, Search listing, Google reviews, Contact form and Visitor tracking (see [analytics.md](analytics.md)). Below them are Services, Projects, Statistics, Our process, Testimonials and Questions & answers. Google reviews are copied in by hand; see [google-reviews.md](google-reviews.md). Each settings page shows only its own fields; saving one never touches the others.
-- Edit, then **Save** (or press Ctrl/Cmd + S). The change is on the website within seconds.
-- **Discard** throws away unsaved edits. **History** lists earlier saved versions; restoring one is saved as a
-  new version, so you can undo it.
-- For lists (projects, services...) use the arrows to reorder, **Add** for a new entry and the red bin to
-  remove one. Removing asks first, and nothing is lost until you save.
-- **Overview** also shows where recent quote requests came from; how that works and how to tag links is in [analytics.md](analytics.md).
-- The homepage shows the first 4 projects, so put your best ones at the top. All of them are on the "View all projects" page.
-- Long lists (more than 10 projects, say) are shown 10 at a time with page buttons below. Quote requests (20 a page), photos (24) and History (8) are paged too.
-- If you try to leave a page with unsaved edits, you are asked first.
-- If a field is wrong, a message says which one and what to do. Fix it and save again.
-- If you see "Someone else saved this section first", press **Reload latest** and redo your change. Nothing was
-  overwritten.
-
-### 3. Add photos (Images, or the photo button on any picture field)
-- Drag photos in or choose them. JPG, PNG and WebP only. They are shrunk automatically for the website.
-- On a picture field use **Change photo** or **Remove**. "Use an image address instead" is for a picture that
-  lives on another website.
-- An uploaded photo is ready at once. It shows on the website as soon as you save the page that uses it, like any
-  other change. The limit is 1.5 MB after shrinking.
-
-### 4. Your changes go live by themselves
-- There is no Publish step. When you press **Save**, the change is on the website within a few seconds. Refresh
-  the website to see it (a visitor who loaded the page a moment ago sees it on their next visit or refresh).
-- The text is checked when you save, so a bad edit is refused with a message and never reaches the site.
-- Search titles and descriptions, share previews, each project's own page and the list of pages for Google update by
-  themselves about 3 minutes later. Google then needs days or weeks to show the new text in its results.
-- Each project has its own page. Overview, scope, challenge, result, milestones and client quote are optional: what you leave empty is not shown. Use only real facts and real quotes.
-- A new project opens in a pop-up until its page has been built, a few minutes after you save.
+## Projects
+- Drag a card, or use its arrows, to change the order. The first 4 that are not hidden show on the homepage.
+- **Hide** takes a project off the website and keeps it here. At least one must stay visible.
+- Drop photos on **Add a project from photos** to start a new one: the first photo becomes the main one.
+- Overview, scope, challenge, result, milestones and client quote are optional: what you leave empty is not shown. Use only real facts and real quotes.
+- A new project opens in a pop-up on the website until its own page has been built, a few minutes after you save.
 - Renaming a project changes its web address, and the old address stops working. Avoid it once a link has been shared.
+
+## Website: the text on every section
+- Sections are in the order visitors see them. **Behind the scenes** holds the Google listing, the quote form and visitor tracking ([analytics.md](analytics.md)). Google reviews are copied in by hand; see [google-reviews.md](google-reviews.md).
+- The **preview** shows the section as you type, before anything is saved. On a phone press **Show preview**.
 - Keep the name, address, phone and hours the same here and on your Google Business Profile.
+
+## Saving
+- Nothing changes on the website until you press **Save and publish** (or Ctrl/Cmd + S). Then it is live within a few seconds.
+- **Undo changes** throws away unsaved edits. **Earlier versions** lists what was saved before; restoring one is saved as a new version, so you can undo that too.
+- If a field is wrong, a message says which one and what to do. If you leave with unsaved edits, you are asked first.
+- If you see "Someone else saved this section first", press **Reload latest** and redo your change. Nothing was overwritten.
+- Search titles, share previews, project pages and the list of pages for Google update by themselves about 3 minutes later. Google then needs days or weeks to show new text in its results.
+
+## Photos
+- Drag photos in or choose them. JPG, PNG and WebP only. They are shrunk automatically; the limit is 1.5 MB after shrinking.
+- Each photo says where it is used. To use one, open that page and press **Change photo**.
 
 ## Backups
 Every night the content is copied into the project history, and **Back up now** on the Overview page runs one
@@ -58,10 +56,10 @@ Overview page means a backup failed or is more than 2 days old: tell the site ow
 | Problem | What to do |
 |---|---|
 | Cannot sign in | Check you used the right email, then use **Forgot password?** on the sign-in screen. Still stuck? Ask the owner to add you. |
-| Change your password | Account menu (bottom left) -> **Change password**. Other devices are signed out. |
+| Change your password | Account menu (bottom left, or top right on a phone) -> **Change password**. Other devices are signed out. |
 | Save fails with a red message | Read the message; it names the field. If it says the server could not be reached, check your connection and press **Try again** in the notice. |
 | Website did not change | Wait half a minute, refresh with Ctrl/Cmd + Shift + R, then tell the owner. |
-| Deleted or changed something by mistake | Content: **History** -> Restore. Quote request status: **Undo** right after, or set it again. |
+| Deleted or changed something by mistake | Content: **Earlier versions** -> Restore. Quote request status: **Undo** right after, or set it again. |
 
 ## Service pages
 

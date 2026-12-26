@@ -34,6 +34,12 @@ const HEADERS = {
   "Cache-Tag": CACHE_TAG,
 };
 
+/** A project an editor has hidden must not be readable here either, only in the dashboard. */
+function withoutHidden(data: unknown) {
+  const projects = data as { items: { hidden?: boolean }[] };
+  return { ...projects, items: projects.items.filter((project) => !project.hidden) };
+}
+
 type Purger = { cache?: { purge(options: { tags: string[] }): Promise<unknown> } };
 
 /** Call after content is saved, so the website shows it straight away. A failed purge only means a short delay. */
@@ -61,7 +67,7 @@ publicContent.get("/", async (c) => {
         // example googleReviews), and a section that no longer passes is left out so the site keeps its built copy.
         const checked = contentSchemas[name as keyof typeof contentSchemas].safeParse(doc.data);
         if (!checked.success) return;
-        content[name] = checked.data;
+        content[name] = name === "projects" ? withoutHidden(checked.data) : checked.data;
         updatedAt = Math.max(updatedAt, doc.updatedAt.getTime());
       }),
     );

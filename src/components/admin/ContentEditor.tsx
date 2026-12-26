@@ -1,20 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, History, Loader2, Save } from "lucide-react";
+import { ArrowLeft, ExternalLink, History, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageFrame } from "./PageHeader";
-import { SchemaForm, humanize } from "./SchemaForm";
+import { ProjectGrid } from "./ProjectGrid";
+import { SchemaForm } from "./SchemaForm";
+import { SitePreview } from "./SitePreview";
 import { setDirty } from "./dirty";
 import { dateTime, nameFromEmail, timeAgo } from "./format";
 import { Pager } from "./Pager";
-import { SECTIONS, SETTINGS_PARTS, hrefFor, type SettingsPart } from "./nav";
+import { fieldLabel } from "./labels";
+import { BEHIND_THE_SCENES, ON_THE_PAGE, hrefFor, hrefOf, pageFor, pageForSetting, type Section, type SettingsPart } from "./nav";
+import type { ProjectItem } from "./samples";
 import type { Dashboard } from "./useDashboard";
 import { api, ApiError, type ContentDoc, type Page, type Revision } from "@/lib/admin-api";
 import { withBase } from "@/lib/asset";
@@ -40,7 +42,8 @@ export function friendly(message: string): string {
   return message;
 }
 
-export function ContentEditor({ name, part, data }: { name: string; part?: SettingsPart; data: Dashboard }) {
+export function ContentEditor({ name, part, item, data }: { name: Section; part?: SettingsPart; item?: number; data: Dashboard }) {
+  const isProjects = name === "projects";
   const [doc, setDoc] = useState<ContentDoc | null>(null);
   const [draft, setDraft] = useState<unknown>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -106,7 +109,7 @@ export function ContentEditor({ name, part, data }: { name: string; part?: Setti
       const result = await api.saveContent(name, draft, doc.updatedAt);
       setDoc({ ...doc, data: draft, source: "database", updatedAt: result.updatedAt, updatedBy: doc.updatedBy });
       data.reload();
-      toast.success(`${humanize(name)} saved. It is live on the website within a few seconds.`, { id: "save-result" });
+      toast.success("Saved. It is on the website within a few seconds.", { id: "save-result" });
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setConflict(true);
@@ -141,7 +144,7 @@ export function ContentEditor({ name, part, data }: { name: string; part?: Setti
   if (loadError) {
     return (
       <Alert variant="destructive">
-        <AlertTitle>Could not load {humanize(name)}</AlertTitle>
+        <AlertTitle>Could not load {pageFor(name, part).title}</AlertTitle>
         <AlertDescription className="grid gap-3">
           {loadError}
           <Button variant="outline" className="justify-self-start text-foreground" onClick={load}>
@@ -153,128 +156,279 @@ export function ContentEditor({ name, part, data }: { name: string; part?: Setti
   }
   if (!doc) return <Skeleton className="h-96 w-full" aria-label="Loading" />;
 
-  /** The settings page that holds a failing field, when it is not the one open now. */
-  const elsewhere = (path: string) => {
-    if (!part) return null;
-    const found = SETTINGS_PARTS.find((x) => x.keys.includes(path.split(".")[0]));
-    return found && found.id !== part ? found : null;
+  const page = pageFor(name, part);
+  const items = isProjects ? (draft as { items: ProjectItem[] }).items : [];
+  const index = isProjects && item !== undefined ? items.findIndex((p) => p.id === item) : -1;
+  // Always changes the newest draft: a photo upload can finish after other edits were made.
+  const setItems = (change: (items: ProjectItem[]) => ProjectItem[]) => setDraft((latest: unknown) => ({ ...(latest as object), items: change((latest as { items: ProjectItem[] }).items) }));
+
+  /** The page that holds a failing field, when it is not the one open now. */
+  const elsewhere = (path: string): { title: string; href: string } | null => {
+    if (isProjects) {
+      const project = items[Number(path.split(".")[1])];
+      return project && project.id !== item ? { title: project.title || "this project", href: hrefFor({ kind: "content", name, item: project.id }) } : null;
+    }
+    const found = part ? pageForSetting(path.split(".")[0]) : undefined;
+    return found && found.part !== part ? { title: found.title, href: hrefOf(found) } : null;
   };
+
   // A settings page shows only its own fields of the one saved document; edits are merged back into the whole.
   function formFor() {
-    const keys = part ? SETTINGS_PARTS.find((x) => x.id === part)?.keys : undefined;
     const whole = (draft ?? {}) as Record<string, unknown>;
     const props = doc!.schema.properties ?? {};
-    if (!keys) return <SchemaForm schema={doc!.schema} value={draft} onChange={setDraft} path="" label={humanize(name)} errors={errors} />;
+    if (index >= 0) return <SchemaForm schema={props.items.items!} value={items[index]} onChange={(next) => setItems((list) => list.map((p, i) => (i === index ? (next as ProjectItem) : p)))} path={`items.${index}`} label="" errors={errors} />;
+    const keys = page.keys;
+    if (!keys) return <SchemaForm schema={doc!.schema} value={draft} onChange={setDraft} path="" label={page.title} errors={errors} />;
     if (keys.length === 1) {
       const key = keys[0];
       return <SchemaForm schema={props[key]} value={whole[key]} onChange={(next) => setDraft({ ...whole, [key]: next })} path={key} label="" errors={errors} />;
     }
     const sub = { ...doc!.schema, properties: Object.fromEntries(keys.map((k) => [k, props[k]])) };
-    return <SchemaForm schema={sub} value={whole} onChange={(next) => setDraft({ ...whole, ...(next as object) })} path="" label={humanize(name)} errors={errors} />;
+    return <SchemaForm schema={sub} value={whole} onChange={(next) => setDraft({ ...whole, ...(next as object) })} path="" label={page.title} errors={errors} />;
   }
-  const section = part ? SETTINGS_PARTS.find((x) => x.id === part) : SECTIONS.find((x) => x.name === name);
-  // A page that is just one list needs no outer frame: the entries are the cards.
-  const flat = Object.values(doc.schema.properties ?? {}).every((p) => p.type === "array");
-  const form = formFor();
 
-  const footer = (
-        <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 text-sm text-muted-foreground" aria-live="polite">
-            {saving ? (
-              "Saving…"
-            ) : errorCount > 0 ? (
-              <span className="text-destructive">
-                {errorCount} {errorCount === 1 ? "problem" : "problems"} to fix
-              </span>
-            ) : dirty ? (
-              <>
-                Unsaved changes<span className="hidden sm:inline">. Save or discard them to use History.</span>
-              </>
-            ) : (
-              "All changes saved."
-            )}
-          </p>
-          <div className="flex shrink-0 items-center gap-2">
-            {dirty && (
-              <Button size="sm" variant="ghost" className="min-h-11 sm:min-h-8" onClick={() => { setDraft(doc.data); setErrors({}); }} disabled={saving}>
-                Discard
-              </Button>
-            )}
-            <History_ name={name} current={doc.updatedAt} onRestored={() => { data.reload(); load(); }} disabled={dirty} />
-            <Button size="sm" className="min-h-11 sm:min-h-8" onClick={save} disabled={!dirty || saving}>
-              {saving ? <Loader2 className="animate-spin" /> : <Save />} {saving ? "Saving" : "Save"}
-            </Button>
-          </div>
-        </div>
+  const grid = isProjects && item === undefined;
+  // A page that is just one list needs no outer frame: the entries are the cards.
+  const flat = index < 0 && Object.values(doc.schema.properties ?? {}).every((p) => p.type === "array");
+  const form = grid ? (
+    <ProjectGrid items={items} schema={doc.schema.properties!.items.items!} errors={errors} onChange={setItems} />
+  ) : isProjects && index < 0 ? (
+    <p className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">This project is not on the list any more.</p>
+  ) : (
+    <div className={`min-w-0 [container-type:inline-size] ${flat ? "" : "rounded-lg border bg-card p-4 sm:p-5"}`}>{formFor()}</div>
   );
 
-  return (
-    <PageFrame
-      title={section?.title ?? humanize(name)}
-      description={section?.description}
-      actions={
-        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <Badge variant={doc.source === "database" ? "default" : "secondary"}>{doc.source === "database" ? "Edited" : "Not edited yet"}</Badge>
-          <span>{doc.updatedAt ? `Last saved ${timeAgo(doc.updatedAt)}${doc.updatedBy ? ` by ${nameFromEmail(doc.updatedBy)}` : ""}` : "Showing the original text"}</span>
-          <Button variant="ghost" size="sm" asChild>
-            <a href={withBase("/")} target="_blank" rel="noreferrer">
-              <ExternalLink /> See the website
-            </a>
+  const state = saving ? (
+    "Saving…"
+  ) : errorCount > 0 ? (
+    <span className="text-destructive">
+      {errorCount} {errorCount === 1 ? "problem" : "problems"} to fix
+    </span>
+  ) : dirty ? (
+    "Not saved yet"
+  ) : (
+    <>
+      All changes are live
+      {doc.updatedAt && <span className="hidden sm:inline">. Last saved {timeAgo(doc.updatedAt)}{doc.updatedBy ? ` by ${nameFromEmail(doc.updatedBy)}` : ""}.</span>}
+    </>
+  );
+  const footer = (
+    <div className="flex items-center justify-between gap-2">
+      <p className="min-w-0 text-sm text-muted-foreground" aria-live="polite">
+        {state}
+      </p>
+      <div className="flex shrink-0 items-center gap-2">
+        {dirty ? (
+          <Button size="sm" variant="outline" className="min-h-11 sm:min-h-8" onClick={() => { setDraft(doc.data); setErrors({}); }} disabled={saving}>
+            Undo<span className="hidden sm:inline"> changes</span>
           </Button>
-        </div>
-      }
-      footer={footer}
-    >
-      <div className="grid gap-5">
-        {conflict && (
-          <Alert variant="destructive">
-            <AlertTitle>Someone else saved this section first</AlertTitle>
-            <AlertDescription className="grid gap-3">
-              Your edits were not saved, so nothing was overwritten. Reload to see their version, then re-apply your changes.
-              <Button variant="outline" className="justify-self-start text-foreground" onClick={load}>
-                Reload latest
-              </Button>
-            </AlertDescription>
-          </Alert>
+        ) : (
+          <History_ name={name} title={page.part ? "Website settings" : page.title} current={doc.updatedAt} onRestored={() => { data.reload(); load(); }} />
         )}
-        {errorCount > 0 && (
-          <Alert variant="destructive" ref={summary} tabIndex={-1}>
-            <AlertTitle>
-              Fix {errorCount} {errorCount === 1 ? "field" : "fields"} before saving
-            </AlertTitle>
-            <AlertDescription>
-              <ul className="list-disc pl-5">
-                {Object.entries(errors).slice(0, 6).map(([path, message]) => (
+        <Button size="sm" className="min-h-11 sm:min-h-8" onClick={save} disabled={!dirty || saving}>
+          {saving && <Loader2 className="animate-spin" />} {saving ? "Saving" : "Save and publish"}
+        </Button>
+      </div>
+    </div>
+  );
+
+  const alerts = (
+    <>
+      {conflict && (
+        <Alert variant="destructive">
+          <AlertTitle>Someone else saved this section first</AlertTitle>
+          <AlertDescription className="grid gap-3">
+            Your edits were not saved, so nothing was overwritten. Reload to see their version, then re-apply your changes.
+            <Button variant="outline" className="justify-self-start text-foreground" onClick={load}>
+              Reload latest
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {errorCount > 0 && (
+        <Alert variant="destructive" ref={summary} tabIndex={-1}>
+          <AlertTitle>
+            Fix {errorCount} {errorCount === 1 ? "field" : "fields"} before saving
+          </AlertTitle>
+          <AlertDescription>
+            <ul className="list-disc pl-5">
+              {Object.entries(errors).slice(0, 6).map(([path, message]) => {
+                const other = elsewhere(path);
+                const position = /^items\.(\d+)/.exec(path)?.[1];
+                return (
                   <li key={path}>
-                    {path.split(".").map((p) => (/^\d+$/.test(p) ? `#${Number(p) + 1}` : p === "items" ? humanize(name) : humanize(p))).join(" › ")}: {message}
-                    {elsewhere(path) && (
+                    {isProjects && position ? `${items[Number(position)]?.title || "Untitled project"}: ` : position ? `Number ${Number(position) + 1}: ` : ""}
+                    {path === "items" ? message : `${fieldLabel(path)}. ${message}`}
+                    {other && (
                       <>
                         {" "}
-                        <a className="underline underline-offset-2" href={hrefFor({ kind: "content", name: "settings", part: elsewhere(path)!.id })}>
-                          Open {elsewhere(path)!.title}
+                        <a className="underline underline-offset-2" href={other.href}>
+                          Open {other.title}
                         </a>
                       </>
                     )}
                   </li>
-                ))}
-              </ul>
-            </AlertDescription>
-          </Alert>
-        )}
+                );
+              })}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
+    </>
+  );
 
-        {flat ? (
-          form
-        ) : (
-          <Card>
-            <CardContent className="pt-6">{form}</CardContent>
-          </Card>
-        )}
+  if (isProjects) {
+    const project = index >= 0 ? items[index] : undefined;
+    return (
+      <PageFrame
+        title={grid ? page.title : project?.title || "New project"}
+        description={grid ? `${page.description} Drag a card or use its arrows to change the order.` : project?.hidden ? "This project is hidden from the website." : undefined}
+        actions={
+          grid ? undefined : (
+            <div className="flex gap-2">
+              <Button asChild size="sm" variant="outline" className="min-h-11 sm:min-h-8">
+                <a href={hrefOf(page)}>
+                  <ArrowLeft /> All projects
+                </a>
+              </Button>
+              {project && (
+                <RemoveProject
+                  name={project.title || "this project"}
+                  last={items.filter((p) => !p.hidden && p.id !== project.id).length === 0}
+                  onRemove={() => {
+                    setItems((list) => list.filter((p) => p.id !== project.id));
+                    window.location.hash = hrefOf(page);
+                  }}
+                />
+              )}
+            </div>
+          )
+        }
+        footer={footer}
+      >
+        <div className="grid gap-5">
+          {alerts}
+          {project ? (
+            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+              {form}
+              <div className="order-first lg:sticky lg:top-0 lg:order-none">
+                {/* A hidden project is still worth looking at before it is shown. */}
+                <SitePreview show="project" name={name} projectId={project.id} data={{ items: items.map((p) => (p.id === project.id ? { ...p, hidden: false } : p)) }} />
+              </div>
+            </div>
+          ) : (
+            form
+          )}
+        </div>
+      </PageFrame>
+    );
+  }
+
+  return (
+    <PageFrame
+      title={page.title}
+      description={page.description}
+      actions={
+        <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
+          <a href={withBase("/")} target="_blank" rel="noreferrer">
+            <ExternalLink /> View website
+          </a>
+        </Button>
+      }
+      toolbar={<div className="xl:hidden"><SectionNav current={page.id} row /></div>}
+      footer={footer}
+    >
+      <div className="grid items-start gap-5 xl:grid-cols-[11rem_minmax(0,1fr)]">
+        <div className="sticky top-0 hidden xl:block">
+          <SectionNav current={page.id} />
+        </div>
+        <div className="grid min-w-0 gap-5">
+          {alerts}
+          <div className={page.preview ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" : "max-w-2xl"}>
+            {form}
+            {page.preview && (
+              <div className="order-first min-w-0 lg:sticky lg:top-0 lg:order-none">
+                <SitePreview show={page.preview} name={name} data={draft} />
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </PageFrame>
   );
 }
 
-function History_({ name, current, onRestored, disabled }: { name: string; current: string | null; onRestored: () => void; disabled: boolean }) {
+/** The website's sections: a list beside the form, or one scrolling row when there is no room for that. */
+function SectionNav({ current, row = false }: { current: string; row?: boolean }) {
+  const active = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (row) active.current?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [row, current]);
+  const link = (page: (typeof ON_THE_PAGE)[number]) => (
+    <a
+      key={page.id}
+      ref={page.id === current ? active : undefined}
+      href={hrefOf(page)}
+      aria-current={page.id === current ? "page" : undefined}
+      className={`flex shrink-0 items-center whitespace-nowrap rounded-md px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${row ? "min-h-11" : "min-h-9"} ${page.id === current ? "bg-orange-100 font-semibold text-orange-950" : "hover:bg-accent"}`}
+    >
+      {page.title}
+    </a>
+  );
+  if (row) {
+    return (
+      <nav aria-label="Website sections" className="flex gap-1 overflow-x-auto rounded-lg border bg-card p-1">
+        {[...ON_THE_PAGE, ...BEHIND_THE_SCENES].map(link)}
+      </nav>
+    );
+  }
+  return (
+    <nav aria-label="Website sections" className="grid gap-4">
+      <div className="grid gap-0.5">
+        <p className="px-3 pb-1 text-sm text-muted-foreground">On the homepage</p>
+        {ON_THE_PAGE.map(link)}
+      </div>
+      <div className="grid gap-0.5">
+        <p className="px-3 pb-1 text-sm text-muted-foreground">Behind the scenes</p>
+        {BEHIND_THE_SCENES.map(link)}
+      </div>
+    </nav>
+  );
+}
+
+function RemoveProject({ name, last, onRemove }: { name: string; last: boolean; onRemove: () => void }) {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" className="min-h-11 text-destructive hover:text-destructive sm:min-h-8">
+          <Trash2 /> Remove
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{last ? "This is the only project visitors can see" : `Remove ${name}?`}</DialogTitle>
+          <DialogDescription>
+            {last ? "Add or show another project first, then remove this one." : "It leaves the website when you press Save and publish. Until then, Undo changes brings it back. To keep it for later, hide it instead."}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">{last ? "Close" : "Keep it"}</Button>
+          </DialogClose>
+          {!last && (
+            <DialogClose asChild>
+              <Button variant="destructive" onClick={onRemove}>
+                Remove project
+              </Button>
+            </DialogClose>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function History_({ name, title, current, onRestored }: { name: string; title: string; current: string | null; onRestored: () => void }) {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<Page<Revision> | null>(null);
   const [page, setPage] = useState(1);
@@ -297,7 +451,7 @@ function History_({ name, current, onRestored, disabled }: { name: string; curre
     setBusy(revision.updatedAt);
     try {
       await api.restore(name, revision.updatedAt, current);
-      toast.success("Restored. The version you replaced is still in History.");
+      toast.success("Restored. The version you replaced is still under Earlier versions.");
       setOpen(false);
       onRestored();
     } catch (error) {
@@ -319,13 +473,13 @@ function History_({ name, current, onRestored, disabled }: { name: string; curre
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline" className="min-h-11 sm:min-h-8" disabled={disabled} aria-label="History of saved versions">
-          <History /> <span className="hidden sm:inline">History</span>
+        <Button size="sm" variant="outline" className="min-h-11 sm:min-h-8" aria-label="Earlier versions">
+          <History /> <span className="hidden sm:inline">Earlier versions</span>
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{humanize(name)} history</DialogTitle>
+          <DialogTitle>Earlier versions: {title}</DialogTitle>
           <DialogDescription>Earlier saved versions. Restoring one is saved as a new version, so you can undo it.</DialogDescription>
         </DialogHeader>
         {items === null ? (

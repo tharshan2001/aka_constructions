@@ -1,4 +1,4 @@
-import { ConflictError, tidyChannels, type ContentDoc, type Credential, type Lead, type MediaFile, type Store } from "./types";
+import { ConflictError, DONE_STATUSES, MAX_LEAD_NOTES, leadSearch, noLeads, tidyChannels, type ContentDoc, type Credential, type Lead, type LeadNote, type LeadPatch, type LeadStatus, type MediaFile, type Store } from "./types";
 
 /** In-memory store for tests and local dev (STORE=memory). Data is lost on restart. */
 export class MemoryStore implements Store {
@@ -18,13 +18,26 @@ export class MemoryStore implements Store {
   async listLeads(limit: number) {
     return [...this.leads].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, limit);
   }
-  async listLeadsPage({ status, skip, limit }: { status?: Lead["status"]; skip: number; limit: number }) {
-    const rows = this.leads.filter((l) => !status || l.status === status);
+  async listLeadsPage({ status, search, skip, limit }: { status?: LeadStatus; search?: string; skip: number; limit: number }) {
+    const find = search ? leadSearch(search) : null;
+    const text = find && new RegExp(find.text, "i");
+    const phone = find?.phone ? new RegExp(find.phone) : null;
+    const rows = this.leads
+      .filter((l) => !status || l.status === status)
+      .filter((l) => !text || text.test(l.name) || text.test(l.service) || text.test(l.interest) || text.test(l.phone) || !!phone?.test(l.phone));
     rows.sort((a, b) => (a.status === "new" ? 0 : 1) - (b.status === "new" ? 0 : 1) || b.createdAt.getTime() - a.createdAt.getTime());
     return { items: rows.slice(skip, skip + limit), total: rows.length };
   }
+  async listLeadsToCall(day: string, limit: number) {
+    const rows = this.leads.filter((l) => (l.remindOn ? l.remindOn <= day && !DONE_STATUSES.includes(l.status) : l.status === "new"));
+    rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    return { items: rows.slice(0, limit), total: rows.length };
+  }
+  async getLead(id: string) {
+    return this.leads.find((l) => l.id === id) ?? null;
+  }
   async countLeadsByStatus() {
-    const counts = { new: 0, contacted: 0, closed: 0 };
+    const counts = noLeads();
     for (const l of this.leads) counts[l.status] += 1;
     return counts;
   }
@@ -33,16 +46,22 @@ export class MemoryStore implements Store {
     for (const l of this.leads) if (l.createdAt >= since) tally.set(l.channel ?? "", (tally.get(l.channel ?? "") ?? 0) + 1);
     return tidyChannels([...tally].map(([channel, count]) => ({ channel, count })));
   }
-  async updateLeadStatus(id: string, status: Lead["status"]) {
+  async updateLead(id: string, patch: LeadPatch) {
     const lead = this.leads.find((l) => l.id === id);
     if (!lead) return false;
-    lead.status = status;
+    Object.assign(lead, patch);
     return true;
   }
-  async updateLeadNote(id: string, note: string) {
+  async addLeadNote(id: string, note: LeadNote) {
     const lead = this.leads.find((l) => l.id === id);
     if (!lead) return false;
-    lead.note = note;
+    lead.notes = [note, ...(lead.notes ?? [])].slice(0, MAX_LEAD_NOTES);
+    return true;
+  }
+  async removeLeadNote(id: string, at: Date) {
+    const lead = this.leads.find((l) => l.id === id);
+    if (!lead) return false;
+    lead.notes = (lead.notes ?? []).filter((n) => n.at.getTime() !== at.getTime());
     return true;
   }
   async countLeadsSince(since: Date) {

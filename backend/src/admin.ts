@@ -16,14 +16,13 @@ import { sendPasswordChanged, sendResetLink } from "./password-email";
 import { purgePublicContent } from "./public-content";
 import type { Env } from "./env";
 import { allowedOrigin, clientNetwork, hashIp } from "./spam";
-import { ConflictError, createStore, type Lead, type Store } from "./store";
+import { ConflictError, LEAD_STATUSES, createStore, type Lead, type LeadPatch, type LeadStatus, type Store } from "./store";
 
 type Vars = { email: string; store: Store };
 
 /** Committed JSON is the seed and the offline fallback: used until an editor saves a name for the first time. */
 const SEED: Record<string, unknown> = { projects, services, testimonials, stats, process: process_, faq, settings };
 const NAMES = Object.keys(contentSchemas);
-const LEAD_STATUSES: Lead["status"][] = ["new", "contacted", "closed"];
 const PUBLISH_COOLDOWN_MS = 5 * 60 * 1000;
 
 export const admin = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -323,33 +322,68 @@ admin.post("/content/:name/restore", async (c) => {
   }
 });
 
+const isLeadStatus = (value: unknown): value is LeadStatus => LEAD_STATUSES.includes(value as LeadStatus);
+/** The IP hash is only for rate limiting; editors never need it. */
+const forEditors = ({ ipHash: _ipHash, ...lead }: Lead) => lead;
+/** A real calendar day written as YYYY-MM-DD. */
+const isDay = (value: unknown): value is string =>
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T00:00:00Z`).toJSON()?.slice(0, 10) === value;
+const LEAD_NOTE_MAX = 500;
+
+/** Who to call on a day. The dashboard sends its own date, because "today" depends on where the editor is. */
+admin.get("/leads/today", async (c) => {
+  const day = c.req.query("day");
+  if (!isDay(day)) return c.json({ ok: false, error: "bad_request" }, 400);
+  const { items, total } = await c.get("store").listLeadsToCall(day, 20);
+  return c.json({ ok: true, items: items.map(forEditors), total });
+});
+
 admin.get("/leads", async (c) => {
   const { page, pageSize, skip } = pageParams((k) => c.req.query(k), 20, 100);
   const wanted = c.req.query("status");
-  if (wanted && wanted !== "all" && !LEAD_STATUSES.includes(wanted as Lead["status"])) return c.json({ ok: false, error: "bad_request" }, 400);
+  const search = (c.req.query("q") ?? "").trim().slice(0, 80);
+  if (wanted && wanted !== "all" && !isLeadStatus(wanted)) return c.json({ ok: false, error: "bad_request" }, 400);
   const store = c.get("store");
   const [{ items, total }, byStatus] = await Promise.all([
-    store.listLeadsPage({ status: wanted && wanted !== "all" ? (wanted as Lead["status"]) : undefined, skip, limit: pageSize }),
+    store.listLeadsPage({ status: wanted && isLeadStatus(wanted) ? wanted : undefined, search, skip, limit: pageSize }),
     store.countLeadsByStatus(),
   ]);
-  const counts = { ...byStatus, all: byStatus.new + byStatus.contacted + byStatus.closed };
-  // The IP hash is only for rate limiting; editors never need it.
-  return c.json({ ok: true, items: items.map(({ ipHash: _ipHash, ...lead }) => lead), total, page, pageSize, counts });
+  const counts = { ...byStatus, all: Object.values(byStatus).reduce((sum, n) => sum + n, 0) };
+  return c.json({ ok: true, items: items.map(forEditors), total, page, pageSize, counts });
 });
 
 admin.patch("/leads/:id", async (c) => {
-  const body = (await c.req.json().catch(() => null)) as { status?: Lead["status"]; note?: string } | null;
-  const hasStatus = body?.status !== undefined;
-  const hasNote = body?.note !== undefined;
-  if (!body || (!hasStatus && !hasNote)) return c.json({ ok: false, error: "bad_request" }, 400);
-  if (hasStatus && !LEAD_STATUSES.includes(body.status!)) return c.json({ ok: false, error: "bad_request" }, 400);
-  if (hasNote && (typeof body.note !== "string" || body.note.length > 500)) return c.json({ ok: false, error: "bad_request" }, 400);
-  const store = c.get("store");
-  const id = c.req.param("id");
-  let found = true;
-  if (hasStatus) found = (await store.updateLeadStatus(id, body.status!)) && found;
-  if (hasNote && found) found = await store.updateLeadNote(id, body.note!.trim());
-  return found ? c.json({ ok: true }) : c.json({ ok: false, error: "not_found" }, 404);
+  const body = (await c.req.json().catch(() => null)) as { status?: unknown; note?: unknown; remindOn?: unknown } | null;
+  const bad = () => c.json({ ok: false, error: "bad_request" }, 400);
+  const patch: LeadPatch = {};
+  if (body?.status !== undefined) {
+    if (!isLeadStatus(body.status)) return bad();
+    patch.status = body.status;
+  }
+  if (body?.note !== undefined) {
+    if (typeof body.note !== "string" || body.note.length > LEAD_NOTE_MAX) return bad();
+    patch.note = body.note.trim();
+  }
+  if (body?.remindOn !== undefined) {
+    if (body.remindOn !== null && !isDay(body.remindOn)) return bad();
+    patch.remindOn = body.remindOn;
+  }
+  if (Object.keys(patch).length === 0) return bad();
+  return (await c.get("store").updateLead(c.req.param("id"), patch)) ? c.json({ ok: true }) : c.json({ ok: false, error: "not_found" }, 404);
+});
+
+admin.post("/leads/:id/notes", async (c) => {
+  const body = (await c.req.json().catch(() => null)) as { text?: unknown } | null;
+  const text = typeof body?.text === "string" ? body.text.trim() : "";
+  if (!text || text.length > LEAD_NOTE_MAX) return c.json({ ok: false, error: "bad_request" }, 400);
+  const note = { at: new Date(), by: c.get("email"), text };
+  return (await c.get("store").addLeadNote(c.req.param("id"), note)) ? c.json({ ok: true, note }) : c.json({ ok: false, error: "not_found" }, 404);
+});
+
+admin.delete("/leads/:id/notes/:at", async (c) => {
+  const at = parseDate(c.req.param("at"));
+  if (!at) return c.json({ ok: false, error: "bad_request" }, 400);
+  return (await c.get("store").removeLeadNote(c.req.param("id"), at)) ? c.json({ ok: true }) : c.json({ ok: false, error: "not_found" }, 404);
 });
 
 /** Starts a site build. Returns true when the build system accepted the request. */
@@ -424,6 +458,11 @@ admin.get("/leads/sources", async (c) => {
   return c.json({ ok: true, days, items });
 });
 
+admin.get("/leads/:id", async (c) => {
+  const lead = await c.get("store").getLead(c.req.param("id"));
+  return lead ? c.json({ ok: true, lead: forEditors(lead) }) : c.json({ ok: false, error: "not_found" }, 404);
+});
+
 admin.get("/publish", async (c) => {
   const last = await c.get("store").getContent("_publish");
   return c.json({ ok: true, last: last ? last.data : null });
@@ -447,8 +486,8 @@ const csvCell = (value: string) => {
 
 admin.get("/export/leads", async (c) => {
   const leads = await c.get("store").listLeads(5000);
-  const head = ["Received", "Name", "Phone", "Service", "Interest", "Source page", "Found us via", "Campaign", "Status"];
-  const rows = leads.map((l) => [l.createdAt.toISOString(), l.name, l.phone, l.service, l.interest, l.source, l.channel ?? "", l.campaign ?? "", l.status].map(csvCell).join(","));
+  const head = ["Received", "Name", "Phone", "Service", "Interest", "Source page", "Found us via", "Campaign", "Status", "Call again on", "Notes"];
+  const rows = leads.map((l) => [l.createdAt.toISOString(), l.name, l.phone, l.service, l.interest, l.source, l.channel ?? "", l.campaign ?? "", l.status, l.remindOn ?? "", [...(l.notes ?? []).map((n) => `${n.at.toISOString().slice(0, 10)}: ${n.text}`), l.note ?? ""].filter(Boolean).join(" | ")].map(csvCell).join(","));
   return new Response(`\uFEFF${[head.map(csvCell).join(","), ...rows].join("\r\n")}\r\n`, {
     headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="quote-requests.csv"', "cache-control": "no-store" },
   });

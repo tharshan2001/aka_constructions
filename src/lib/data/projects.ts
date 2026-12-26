@@ -14,6 +14,8 @@ export type Project = {
   image: string;
   description: string;
   gallery: string[];
+  /** Kept in the dashboard only. buildProjects leaves these out. */
+  hidden?: boolean;
   /** Optional detail for the project page. Empty means the section is not shown. */
   overview?: string;
   client?: string;
@@ -39,7 +41,7 @@ const slugify = (text: string) =>
 /** Turns the saved content (items) into what the pages use. Also used on live content from the database. */
 export function buildProjects(source: { items: unknown[] }): Project[] {
   const seen = new Set<string>();
-  return (source.items as RawProject[]).map((project) => {
+  return (source.items as RawProject[]).filter((project) => !project.hidden).map((project) => {
     let slug = slugify(project.title) || `project-${project.id}`;
     if (seen.has(slug)) slug = `${slug}-${project.id}`;
     seen.add(slug);

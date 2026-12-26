@@ -18,12 +18,32 @@ export type JsonSchema = {
 export type ContentList = { name: string; source: "database" | "seed"; updatedAt: string | null; updatedBy: string | null }[];
 export type ContentDoc = { name: string; source: "database" | "seed"; data: unknown; schema: JsonSchema; updatedAt: string | null; updatedBy: string | null };
 export type Revision = { updatedAt: string; updatedBy: string };
-export type Lead = { id: string; name: string; phone: string; service: string; interest: string; source: string; channel?: string; campaign?: string; status: "new" | "contacted" | "closed"; note?: string; createdAt: string };
+export type LeadStatus = "new" | "contacted" | "quoted" | "won" | "closed";
+export type LeadNote = { at: string; by: string; text: string };
+export type Lead = {
+  id: string;
+  name: string;
+  phone: string;
+  service: string;
+  interest: string;
+  source: string;
+  channel?: string;
+  campaign?: string;
+  status: LeadStatus;
+  /** The one note a request could have before dated notes existed. */
+  note?: string;
+  /** Newest first. */
+  notes?: LeadNote[];
+  /** Calendar day (YYYY-MM-DD) to call again. */
+  remindOn?: string | null;
+  createdAt: string;
+};
+export type LeadPatch = { status?: LeadStatus; note?: string; remindOn?: string | null };
 export type ChannelCount = { channel: string; count: number };
 
 /** A server-side page: `total` counts every match, not just this page. */
 export type Page<T> = { items: T[]; total: number; page: number; pageSize: number };
-export type LeadCounts = { all: number; new: number; contacted: number; closed: number };
+export type LeadCounts = Record<"all" | LeadStatus, number>;
 
 export type MediaItem = { name: string; size: number; url: string };
 export type Uploaded = { url: string; name: string; size: number; existed: boolean };
@@ -88,11 +108,15 @@ export const api = {
   revisions: (name: string, page = 1, pageSize = 10) => request<Page<Revision>>(`/content/${name}/revisions?page=${page}&pageSize=${pageSize}`),
   restore: (name: string, revisionUpdatedAt: string, expectedUpdatedAt: string | null) =>
     request<{ updatedAt: string }>(`/content/${name}/restore`, send("POST", { revisionUpdatedAt, expectedUpdatedAt })),
-  leads: (opts: { page?: number; pageSize?: number; status?: Lead["status"] | "all" } = {}) =>
-    request<Page<Lead> & { counts: LeadCounts }>(`/leads?page=${opts.page ?? 1}&pageSize=${opts.pageSize ?? 20}&status=${opts.status ?? "all"}`),
+  leads: (opts: { page?: number; pageSize?: number; status?: LeadStatus | "all"; search?: string } = {}) =>
+    request<Page<Lead> & { counts: LeadCounts }>(`/leads?page=${opts.page ?? 1}&pageSize=${opts.pageSize ?? 20}&status=${opts.status ?? "all"}&q=${encodeURIComponent(opts.search ?? "")}`),
+  /** Who to call on a day (YYYY-MM-DD): due reminders and new requests, longest wait first. */
+  leadsToCall: (day: string) => request<{ items: Lead[]; total: number }>(`/leads/today?day=${day}`),
+  lead: (id: string) => request<{ lead: Lead }>(`/leads/${id}`).then((r) => r.lead),
   leadSources: (days = 30) => request<{ days: number; items: ChannelCount[] }>(`/leads/sources?days=${days}`),
-  setLeadStatus: (id: string, status: Lead["status"]) => request<{ ok: true }>(`/leads/${id}`, send("PATCH", { status })),
-  setLeadNote: (id: string, note: string) => request<{ ok: true }>(`/leads/${id}`, send("PATCH", { note })),
+  updateLead: (id: string, patch: LeadPatch) => request<{ ok: true }>(`/leads/${id}`, send("PATCH", patch)),
+  addLeadNote: (id: string, text: string) => request<{ note: LeadNote }>(`/leads/${id}/notes`, send("POST", { text })).then((r) => r.note),
+  removeLeadNote: (id: string, at: string) => request<{ ok: true }>(`/leads/${id}/notes/${encodeURIComponent(at)}`, { method: "DELETE" }),
   media: (page = 1, pageSize = 24) => request<Page<MediaItem>>(`/media?page=${page}&pageSize=${pageSize}`),
   uploadMedia: (blob: Blob, name: string) => {
     const form = new FormData();

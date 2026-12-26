@@ -1,18 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, ArrowRight, DatabaseBackup, Inbox, Loader2 } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, DatabaseBackup, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { api } from "@/lib/admin-api";
-import { Badge } from "@/components/ui/badge";
+import { api, type Lead } from "@/lib/admin-api";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CallButton } from "./LeadsPanel";
 import { PageFrame } from "./PageHeader";
-import { EDIT_LINKS, hrefFor } from "./nav";
-import { channelLabel } from "./format";
-import { STATUS_LABEL, dateTime, nameFromEmail, timeAgo } from "./format";
+import { ContactButtons, LeadTag, changeLead, jobLine } from "./lead-parts";
+import { hrefFor } from "./nav";
+import { channelLabel, dateTime, timeAgo } from "./format";
 import type { Dashboard } from "./useDashboard";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -49,126 +46,132 @@ function BackupLine({ data }: { data: Dashboard }) {
   );
 }
 
-export function Overview({ data, email }: { data: Dashboard; email: string }) {
-  const { leads } = data;
-  const fresh = data.leadCounts?.new ?? 0;
-  const recent = leads ?? [];
+function CallRow({ lead, onCalled }: { lead: Lead; onCalled: () => void }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+      <a href={hrefFor({ kind: "leads", id: lead.id })} className="group min-w-0 flex-[1_1_14rem] rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-medium group-hover:underline">{lead.name}</span>
+          <LeadTag lead={lead} />
+        </span>
+        <span className="mt-0.5 block text-sm text-muted-foreground">{jobLine(lead)}</span>
+      </a>
+      <ContactButtons lead={lead}>
+        <Button type="button" size="sm" variant="outline" className="min-h-11 flex-1 px-3 sm:min-h-9 sm:flex-none" onClick={onCalled} aria-label={`Mark ${lead.name} as called`}>
+          <Check /> Called
+        </Button>
+      </ContactButtons>
+    </li>
+  );
+}
+
+export function Overview({ data }: { data: Dashboard }) {
+  const { toCall, setup } = data;
+  // Rows already dealt with here leave at once; the fresh list from the server confirms it a moment later.
+  const [handled, setHandled] = useState<string[]>([]);
+  const people = (toCall?.items ?? []).filter((lead) => !handled.includes(lead.id));
+  const count = Math.max(0, (toCall?.total ?? 0) - ((toCall?.items.length ?? 0) - people.length));
+
+  const called = (lead: Lead) =>
+    changeLead(
+      lead,
+      { status: lead.status === "new" ? "contacted" : lead.status, remindOn: null },
+      `${lead.name} is off today's list.`,
+      (patch) => setHandled((ids) => (patch.status === lead.status && patch.remindOn === (lead.remindOn ?? null) ? ids.filter((id) => id !== lead.id) : [...ids, lead.id])),
+      data.reload,
+    );
+
+  const title = data.toCallFailed && !toCall ? "Overview" : !toCall ? "Checking who to call…" : count === 0 ? "Nobody is waiting for a call" : `${count} ${count === 1 ? "person" : "people"} to call today`;
 
   return (
-    <PageFrame title={`Welcome back, ${nameFromEmail(email).split(" ")[0]}`} description="What needs you today.">
-    <div className="grid gap-6">
-      <Card>
-        <CardContent className="grid divide-y p-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-            <div className="flex min-w-0 items-center gap-3">
-              <Inbox className="size-5 shrink-0 text-primary" aria-hidden="true" />
-              <div className="text-sm">
-                {!data.leadCounts ? <Skeleton className="h-5 w-48" /> : fresh > 0 ? <><strong className="font-semibold">{fresh} new quote request{fresh === 1 ? "" : "s"}</strong> waiting for a call.</> : "No new quote requests. You are all caught up."}
-              </div>
+    <PageFrame title={title} description={count > 1 ? "Longest wait first." : undefined}>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <section aria-label="Who to call" className="overflow-hidden rounded-lg border bg-card">
+          {data.toCallFailed && !toCall ? (
+            <div className="grid justify-items-start gap-3 p-5 text-sm" role="alert">
+              Could not load your call list. Check your connection.
+              <Button variant="outline" size="sm" onClick={data.reload}>
+                Try again
+              </Button>
             </div>
-            <Button variant={fresh > 0 ? "default" : "outline"} size="sm" asChild>
-              <a href={hrefFor({ kind: "leads" })}>
-                Open requests <ArrowRight />
-              </a>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="flex-row items-start justify-between gap-2 space-y-0">
-          <div className="grid gap-1.5">
-            <CardTitle className="text-base">Newest quote requests</CardTitle>
-            <CardDescription>New ones first. Tap a number to call.</CardDescription>
-          </div>
-          <Button variant="ghost" size="sm" asChild>
-            <a href={hrefFor({ kind: "leads" })}>
-              View all <ArrowRight />
-            </a>
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {!leads ? (
-            <Skeleton className="h-32 w-full" />
-          ) : recent.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">No requests yet. They appear here when someone fills in the quote form.</p>
+          ) : !toCall ? (
+            <div className="grid gap-3 p-4">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : people.length === 0 ? (
+            <p className="p-8 text-center text-sm text-muted-foreground">New quote requests and the reminders you set appear here.</p>
           ) : (
             <ul className="divide-y">
-              {recent.map((lead) => (
-                <li key={lead.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-2 font-medium">
-                      <span className="truncate">{lead.name}</span>
-                      {lead.status === "new" ? <Badge>{STATUS_LABEL.new}</Badge> : <span className="text-xs font-normal text-muted-foreground">{STATUS_LABEL[lead.status]}</span>}
-                    </span>
-                    <span className="block truncate text-muted-foreground">
-                      {lead.service} · <time dateTime={lead.createdAt} title={dateTime(lead.createdAt)}>{timeAgo(lead.createdAt)}</time>
-                    </span>
-                  </span>
-                  <CallButton lead={lead} />
-                </li>
+              {people.map((lead) => (
+                <CallRow key={lead.id} lead={lead} onCalled={() => void called(lead)} />
               ))}
             </ul>
           )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Where requests come from</CardTitle>
-          <CardDescription>Quote requests in the last 30 days, by how the visitor found the website.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {!data.sources ? (
-            <Skeleton className="h-20 w-full" />
-          ) : data.sources.length === 0 ? (
-            <p className="py-2 text-sm text-muted-foreground">No requests in the last 30 days yet.</p>
-          ) : (
-            <ul className="grid gap-3">
-              {data.sources.map(({ channel, count }) => (
-                <li key={channel} className="grid gap-1 text-sm">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 truncate">{channelLabel(channel)}</span>
-                    <span className="shrink-0 font-medium tabular-nums">{count}</span>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
-                    <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round((count / data.sources![0].count) * 100)}%` }} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Edit the website</CardTitle>
-          <CardDescription>Pick a section. Saved changes go live on the website within seconds.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-1 sm:grid-cols-2">
-          {EDIT_LINKS.map(({ key, view, title, description, icon: Icon }) => (
-            <a
-              key={key}
-              href={hrefFor(view)}
-              className="group flex min-h-11 min-w-0 items-center gap-3 rounded-md p-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary">
-                <Icon className="size-4" aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2 text-sm font-medium">
-                  {title}
-                </span>
-                <span className="block truncate text-xs text-muted-foreground">{description}</span>
-              </span>
+          {count > people.length && people.length > 0 && (
+            <a href={hrefFor({ kind: "leads" })} className="block border-t p-3 text-center text-sm font-medium text-primary hover:underline">
+              See the other {count - people.length}
             </a>
-          ))}
-        </CardContent>
-      </Card>
+          )}
+        </section>
 
-      <BackupLine data={data} />
-    </div>
+        <div className="grid gap-5">
+          {setup && setup.length > 0 && (
+            <section aria-labelledby="setup-heading" className="overflow-hidden rounded-lg border bg-card">
+              <div className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-4">
+                <h2 id="setup-heading" className="font-semibold">
+                  Finish your website
+                </h2>
+                <span className="text-sm text-muted-foreground">{setup.length} left</span>
+              </div>
+              <ul className="divide-y">
+                {setup.map((step) => (
+                  <li key={step.id}>
+                    <a href={step.href} className="flex min-h-11 items-center gap-3 px-4 py-3 text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">{step.title}</span>
+                        <span className="block break-words text-muted-foreground">{step.detail}</span>
+                      </span>
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section aria-labelledby="sources-heading" className="rounded-lg border bg-card p-4">
+            <div className="flex items-baseline justify-between gap-3 pb-3">
+              <h2 id="sources-heading" className="font-semibold">
+                How people found you
+              </h2>
+              <span className="text-sm text-muted-foreground">Last 30 days</span>
+            </div>
+            {!data.sources ? (
+              <Skeleton className="h-16 w-full" />
+            ) : data.sources.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No quote requests in the last 30 days.</p>
+            ) : (
+              <ul className="grid gap-3">
+                {data.sources.map(({ channel, count: n }) => (
+                  <li key={channel} className="grid gap-1 text-sm">
+                    <span className="flex justify-between gap-3">
+                      <span className="min-w-0 break-words">{channelLabel(channel)}</span>
+                      <span className="font-medium tabular-nums">{n}</span>
+                    </span>
+                    <span className="h-1.5 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+                      <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.round((n / data.sources![0].count) * 100)}%` }} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
+      <div className="mt-6">
+        <BackupLine data={data} />
+      </div>
     </PageFrame>
   );
 }
